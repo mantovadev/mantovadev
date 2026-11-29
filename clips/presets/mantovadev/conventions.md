@@ -8,7 +8,7 @@ installed on the machine: without it, captions fall back to a default font.
 Italian, warm and descriptive, full sentences, no hype, no numbers thrown in for
 effect (a number the clip is about is welcome). Only what the clip says and what `events/<event>/README.md` holds. Keep it
 timeless (no date) and put no URL in it. The link in bio goes to the website
-(mantova.dev), not to the talks: the full talks are on the YouTube channel. Earlier `post.txt`
+(mantova.dev), not to the talks: the full talks are on the YouTube channel. Earlier `Descrizione post.txt`
 files in the delivery folder show the tone.
 
 The caption, in short paragraphs:
@@ -46,14 +46,9 @@ close, mix short and long sentences, no lists of three adjectives, no "Scopri",
 "Sei pronto?", "In un mondo in cui", "non solo... ma anche". Read the last posts in
 the delivery folder before writing, and do not echo them.
 
-A title too, for YouTube Shorts only: at most 60 characters, the topic in plain words
-(it may be the opening line when it is short enough).
-
 Example, a clip of a talk:
 
 ```
-Più CPU, meno energia
-
 Usare più core può far consumare meno. Sembra un controsenso, ma i numeri dicono
 proprio questo.
 
@@ -81,14 +76,12 @@ One folder per post, default in `~/Movies/MD`:
 
 ```
 YYYYMMDD-mantovadev-<slug>/   # today's date
-  video.mp4                   # final/clip_<id>.<look>.mp4, or the montage
-  cover.png                   # final/clip_<id>.<look>.cover.png
-  post.txt                    # the approved text, as below
+  video.mp4                   # final/<NN> - <name>/Reel.mp4, or the montage
+  cover.png                   # final/<NN> - <name>/Cover.png
+  post.txt                    # final/<NN> - <name>/Descrizione post.txt, as below
 ```
 
 ```
-<title, for YouTube Shorts>
-
 <caption>
 
 <hashtags>

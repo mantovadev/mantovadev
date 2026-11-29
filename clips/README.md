@@ -83,8 +83,9 @@ brew install ffmpeg-full whisper-cpp poppler
 - `clips/clips.py`, `clips/skills/`, `clips/schemas/`, `clips/presets/`: the process.
   This is all that is committed.
 - `clips/work/<event>/`: everything a run produces. Gitignored and disposable.
-  `edit/` has the working files; `final/` only the finished clips and covers,
-  `clip_<id>.<look>.mp4` and `clip_<id>.<look>.cover.png`, ready to post as they are.
+  `edit/` has the working files; `final/` only what gets posted, one folder per clip,
+  `<NN> - <name>/`, with `Reel.mp4`, `Cover.png` (`Reel (Stack).mp4` and so on for
+  other looks) and `Descrizione post.txt`, ready to post as they are.
   A montage is `clips/work/<slug>/<slug>.mp4`.
 - `clips/models/`: Whisper models. Gitignored.
 - `events/`: never written by the pipeline.

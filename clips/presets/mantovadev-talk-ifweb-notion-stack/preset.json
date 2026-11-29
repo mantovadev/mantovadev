@@ -1,4 +1,5 @@
 {
+  "label": "Stack",
   "extends": "mantovadev-talk-ifweb-notion",
   "layout": {
     "clip": {

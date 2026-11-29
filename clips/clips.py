@@ -164,6 +164,8 @@ BLOCKS = {                       # the animated background (see random_density_m
 }
 PRESET = {
     "language": "en",            # whisper language of the talks
+    "label": "",                 # what a finished clip of this look is called next to the main
+                                 # look's: "Reel (Stack).mp4"; "" for the main look
     # tighten --fillers: whisper leaves out hesitations unless its prompt is full of them.
     # That second pass only locates them (words matching the pattern, lower case); the
     # captions keep the words file.
@@ -1315,13 +1317,35 @@ def clip_paths(work_dir: Path, clip_id: int):
     return edit, base
 
 
-def finished_path(work_dir: Path, clip_id: int, kind: str = "mp4", look: str = None) -> Path:
-    """final/clip_<id>.<look>.mp4 (or .cover.png): one finished clip per look, so the
-    clip burned in several looks keeps them all."""
-    out = work_dir / "final"
-    out.mkdir(parents=True, exist_ok=True)
-    tag = f".{TAG}" if TAG and kind == "mp4" else ""
-    return out / f"clip_{clip_id}.{look or LOOK}{tag}.{kind}"
+def clip_folder(work_dir: Path, clip_id: int, name: str = None) -> Path:
+    """final/<NN> - <name>/: one folder per clip, numbered by its id, named after it
+    (--name on burn or cover, stored), renamed when the name changes."""
+    final = work_dir / "final"
+    final.mkdir(parents=True, exist_ok=True)
+    highlights = load_json(work_dir / "highlights.json")
+    cand = next(c for c in highlights["candidates"] if c["id"] == clip_id)
+    if name is not None:
+        cand["name"] = name.strip()
+        save_json(work_dir / "highlights.json", highlights)
+    clean = re.sub(r'[<>:"/\\|?*]', "", cand.get("name", "")).strip(" .")   # not allowed in Windows names
+    want = f"{clip_id:02d}" + (f" - {clean}" if clean else "")
+    for d in final.iterdir():
+        if d.is_dir() and re.match(rf"^{clip_id:02d}( - |$)", d.name) and d.name != want:
+            d.rename(final / want)
+            break
+    (final / want).mkdir(exist_ok=True)
+    return final / want
+
+
+def finished_path(work_dir: Path, clip_id: int, kind: str = "mp4") -> Path:
+    """final/<NN> - <name>/Reel (<label>).mp4 or Cover (<label>).png, named for a person:
+    the preset's label in brackets (none for the main look), so a clip in several looks
+    keeps them all; --tag adds a number ("Cover 2") or a word ("Reel (zoom fluido)")."""
+    base = {"mp4": "Reel", "png": "Cover"}[kind]
+    number = TAG if TAG.isdigit() else ""
+    words = [w for w in (PRESET["label"], "" if number else TAG.replace("-", " ")) if w]
+    name = base + (f" {number}" if number else "") + (f" ({', '.join(words)})" if words else "")
+    return clip_folder(work_dir, clip_id) / f"{name}.{kind}"
 
 
 def load_glossary():
@@ -2902,7 +2926,7 @@ def _burn_one(root, work_dir, clip_id, framing, variant, cut, slides=(), zooms=(
         highlights = load_json(work_dir / "highlights.json")
         for c in highlights["candidates"]:
             if c["id"] == clip_id:
-                c["final"] = out_path.name       # the one join and delivery use: the last burned
+                c["final"] = f"{out_path.parent.name}/{out_path.name}"   # what join uses: the last burned
         save_json(work_dir / "highlights.json", highlights)
     print(f"Wrote {out_path}")
 
@@ -3045,12 +3069,21 @@ def loudnorm_filter(clip: Path, pre: str = "") -> str:
             f"offset={got['target_offset']}:linear=true,aresample=48000")
 
 
+def check_tag(tag: str) -> str:
+    """--tag: a number ("2": "Cover 2.png") or lowercase words with dashes ("zoom-fluido":
+    "Reel (zoom fluido).mp4")."""
+    if not re.fullmatch(r"[a-z0-9-]+", tag):
+        fail("--tag: a number or lowercase words with dashes, e.g. 2 or zoom-fluido")
+    return tag
+
+
 def cmd_burn(args, root: Path, work_dir: Path):
     global TAG
+    if args.name is not None:
+        for i in clip_ids(args, work_dir):
+            clip_folder(work_dir, i, args.name)
     if args.tag:
-        if not re.fullmatch(r"[a-z0-9-]+", args.tag):
-            fail("--tag: lowercase letters, digits and dashes, e.g. zoom-fluido")
-        TAG = args.tag
+        TAG = check_tag(args.tag)
     ids = clip_ids(args, work_dir)
     framing = clip_framing(work_dir, args, ids)
     variants = background_variant(work_dir, args.background, ids)
@@ -3087,9 +3120,14 @@ def title_label(lines, item, text_colour, x, y) -> tuple:
 
 
 def cmd_cover(args, root: Path, work_dir: Path):
-    """final/clip_<id>.<look>.cover.png: a photo (--photo) filling the canvas, or a frame of the
+    """final/<NN> - <name>/Cover.png: a photo (--photo) filling the canvas, or a frame of the
     clip in the layout's frame box fading into the canvas colour, the blocks over it, the noise over both, the title (and an optional subtitle)
     on labels in the accent colour, the layout's images."""
+    global TAG
+    if args.name is not None:
+        clip_folder(work_dir, parse_ids(args.ids).copy().pop(), args.name)
+    if args.tag:
+        TAG = check_tag(args.tag)
     st, lay = PRESET["style"], PRESET["layout"]["cover"]
     up = (lambda s: s.upper()) if st["uppercase"] else (lambda s: s)
     lines = [up(line) for line in args.title]
@@ -3139,7 +3177,7 @@ def cmd_cover(args, root: Path, work_dir: Path):
     header = ass_header(("Word", st["font"], ass_size(st["font"], t["size"]), ass_colour(st["title_text"]), 0, 0, 4, 0),
                         ("Box", st["font"], 10, ass_colour(st["accent"]), 0, 0, 7, 0))
     ass_name = f"clip_{clip_id}.cover.ass"
-    out_path = finished_path(work_dir, clip_id, "cover.png")
+    out_path = finished_path(work_dir, clip_id, "png")
     out_name = str(out_path)
     (final / ass_name).write_text(header + "\n".join(label_lines) + "\n", encoding="utf-8-sig")
 
@@ -3210,7 +3248,7 @@ def cmd_cover(args, root: Path, work_dir: Path):
 # ==================================================================
 
 def finished_clip(work_dir: Path, clip_id: int) -> Path:
-    """The clip's finished file: the one burn wrote last (final/clip_<id>.<look>.mp4)."""
+    """The clip's finished file: the one burn wrote last (final/<NN> - <name>/<look>.mp4)."""
     cand = next((c for c in load_json(work_dir / "highlights.json")["candidates"] if c["id"] == clip_id), None)
     if not cand or not cand.get("final") or not (work_dir / "final" / cand["final"]).is_file():
         fail(f"{work_dir.name}: clip {clip_id} is not burned yet")
@@ -3378,12 +3416,16 @@ def build_parser():
     p.add_argument("--tone", action="append", metavar="A-B",
                    help="Bring the sound from A to B (final clip's seconds) to the tone of the rest: less rumble, "
                         "less muffled; repeat for more (stored; \"none\" clears them).")
-    p.add_argument("--tag", metavar="NAME", help="Write an alternative version next to the clip, "
-                   "final/clip_<id>.<look>.<NAME>.mp4, without replacing it (not stored).")
+    p.add_argument("--name", metavar="TITLE", help="The clip's name: its folder in final/ is \"<NN> - TITLE\" (stored).")
+    p.add_argument("--tag", metavar="NAME", help="Keep an alternative version next to the clip, without replacing it: "
+                   "a number (Reel 2.mp4) or words with dashes (zoom-fluido: Reel (zoom fluido).mp4). Not stored.")
     p.add_argument("--zoom-move", type=float, metavar="SECONDS",
                    help="Seconds to push in and out of a --zoom; 0 is a straight cut (default from the preset).")
-    p = command("cover", cmd_cover, "Draw a cover still: final/clip_<id>.<look>.cover.png.", ids="The clip (one id).")
+    p = command("cover", cmd_cover, "Draw a cover still: final/<NN> - <name>/Cover.png.", ids="The clip (one id).")
     p.add_argument("--at", type=float, help="Frame time in seconds, as the player shows the final clip.")
+    p.add_argument("--tag", metavar="NAME", help="Keep another cover next to the first: a number (Cover 2.png) or "
+                   "words with dashes (foto: Cover (foto).png). Not stored.")
+    p.add_argument("--name", metavar="TITLE", help="The clip's name: its folder in final/ is \"<NN> - TITLE\" (stored).")
     p.add_argument("--photo", help="A photo to use instead of a frame of the clip.")
     p.add_argument("--crop", metavar="W:H:X:Y", help="The part of the recording the frame comes from (e.g. the "
                    "speaker's side); its upright middle fills the cover. Default: the clip's framing.")

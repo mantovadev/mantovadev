@@ -1,4 +1,5 @@
 {
+  "label": "Events",
   "extends": "mantovadev",
   "layout": {
     "clip": {

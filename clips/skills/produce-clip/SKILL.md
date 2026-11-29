@@ -30,13 +30,17 @@ Pass `--ids <id>` on every command: without it a command acts on every chosen
 candidate. Working files are in `clips/work/<event>/edit/`: `clip_<id>.mp4` (the
 cut), `clip_<id>.words.tsv` (`start<TAB>end<TAB>word`, clip seconds: the file you
 edit), `clip_<id>.tight.mp4` (tightened, no captions), captions and graphs.
-`clips/work/<event>/final/` holds only what the human posts: `clip_<id>.<look>.mp4`
-and `clip_<id>.<look>.cover.png`, one per look, and `clip_<id>.post.txt`, the post text, so versions in other looks stay side
-by side. Keep it that way: test stills, contact sheets and comparisons go in a
-scratch folder, never in `final/`. A second version in the same look that the human
-wants to keep (a smooth zoom next to the straight cut) is `burn --tag <name>`:
-`clip_<id>.<look>.<name>.mp4`, next to the clip and not replacing it. Never delete a
-finished clip or cover without asking.
+`clips/work/<event>/final/` holds only what the human posts, one folder per clip,
+`<NN> - <name>/` (the clip's id, two digits, and its name: give it with `--name
+"<title>"` on `burn` or `cover` as soon as the reel has a title; stored, and the
+folder follows it). Inside, files named for a person: `Reel.mp4` and `Cover.png`
+for the main look, `Reel (Stack).mp4`, `Reel (Events).mp4` and so on for the others
+(the preset's `label`), so versions in other looks stay side by side, and
+`Descrizione post.txt`, the post text. Keep it that way: test stills, contact sheets
+and comparisons go in a scratch folder, never in `final/`. A second version the
+human wants to keep goes next to the first with `--tag` on `burn` or `cover`: words
+with dashes (`--tag zoom-fluido`: `Reel (zoom fluido).mp4`) or a number (`--tag 2`:
+`Cover 2.png`). Never delete a finished clip or cover without asking.
 
 ## How
 
@@ -200,19 +204,19 @@ the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/
    stretch wider than the problem dilutes the correction. It repairs the tone, not
    distortion already in the recording.
 
-6. Open `final/clip_<id>.<look>.mp4` and ask about text, caption timing and look. A wrong word
+6. Open the clip's `Reel.mp4` (or `Reel (<label>).mp4`) in `final/` and ask about text, caption timing and look. A wrong word
    or one late caption: edit the words file (for a tightened clip, find the word by its
    text; the player shows tightened times) and burn again. Repeat until approved.
 
 7. Propose the post text in the chat, as the preset's `conventions.md` says (no
    preset conventions: ask the human for language and tone). Only what the clip says,
    no hype, nothing dated. With no end card, the call to action (the full talk, the
-   next meetup) goes in the post text. Save it as `final/clip_<id>.post.txt` in the
-   layout `conventions.md` gives (title, caption, hashtags), and update it there after
-   each change the human asks for.
+   next meetup) goes in the post text. Save it as `Descrizione post.txt` in the clip's folder in
+   `final/`, in the layout `conventions.md` gives (caption, hashtags), and update it
+   there after each change the human asks for.
 
 8. Cover. Propose a cover title with the post text: 1 to 3 short lines, the topic in a
-   few words, not the post title verbatim (`cover` refuses a line too wide for the
+   few words, not the post's opening line verbatim (`cover` refuses a line too wide for the
    label), and a subtitle only when it helps ("Parte 1"). Then pick a frame: the
    speaker still (no motion blur), facing the room. The frame goes in the layout's
    frame box (`layout.cover.frame`: the middle of the canvas, under the title, fading
@@ -224,7 +228,7 @@ the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/
    comes from (for the cover only). A contact sheet helps the human choose:
 
    ```
-   ffmpeg -i clips/work/<event>/final/clip_<id>.<look>.mp4 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t,1.5)',scale=384:-2,tile=5x8" -frames:v 1 <scratch folder>/clip_<id>.frames.png
+   ffmpeg -i "clips/work/<event>/final/<NN> - <name>/Reel.mp4" -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t,1.5)',scale=384:-2,tile=5x8" -frames:v 1 <scratch folder>/clip_<id>.frames.png
    ```
 
    ```
@@ -233,18 +237,18 @@ the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/
 
    Tile n of the sheet (from 0, row by row) is at n × 1.5 s. `--at` is in the final
    clip's time, as its player shows it. The blocks follow the clip's `--background`.
-   Open `final/clip_<id>.<look>.cover.png` and iterate until approved. For a montage, draw it from
+   Open the clip's `Cover.png` in `final/` and iterate until approved. For a montage, draw it from
    one of its pieces.
 
 9. Save the post outside the repo, in a folder of its own, as the preset's
-   `conventions.md` says: the video (`clip_<id>.<look>.mp4`, or the montage), the cover
+   `conventions.md` says: the video (`Reel.mp4`, or the montage), the cover
    and the approved text. Ask where, and ask before replacing an existing folder.
 
 10. Ask whether they want another clip; if so, back to `highlight-selection`.
 
 ## Montage
 
-A single clip needs no `join`: its `clip_<id>.<look>.mp4` is the post's video. For a
+A single clip needs no `join`: its `Reel.mp4` is the post's video. For a
 montage (e.g. "chi siamo"), finish each piece as above, then write
 `clips/work/<slug>/montage.json` and run `clips/clips.py join --montage <slug>`:
 
