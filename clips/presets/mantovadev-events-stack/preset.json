@@ -8,7 +8,7 @@
       "screen": {"box": [91, 318, 898, 505], "colour": "FFF9FA"},
       "images": [
         {"file": "../mantovadev-events/brand-icon.png", "w": 75, "x": 91, "y": 220},
-        {"file": "../mantovadev-events/wordmark.png", "w": 262, "x": 185, "y": 228},
+        {"file": "../mantovadev/wordmark.png", "w": 262, "x": 185, "y": 228},
         {"file": "../mantovadev-events/logo-events.png", "x": 989, "y": 216, "w": 213, "align": "right"}
       ],
       "captions": {"y": 870}

@@ -1,15 +1,16 @@
 # Mantova Dev conventions
 
-Read by the agent in `produce-clip`. Aeonik Pro (proprietary, not in the repo) must be
-installed on the machine: without it, captions fall back to a default font.
+Read by the agent in `produce-clip`. The looks use Satoshi, as the stream overlays do:
+see "Prerequisites" in `clips/README.md` (each person downloads it; never commit it).
+Without it, `burn` and `cover` stop.
 
 ## Post text
 
 Italian, warm and descriptive, full sentences, no hype, no numbers thrown in for
-effect (a number the clip is about is welcome). Only what the clip says and what `events/<event>/README.md` holds. Keep it
-timeless (no date) and put no URL in it. The link in bio goes to the website
-(mantova.dev), not to the talks: the full talks are on the YouTube channel. Earlier `Descrizione post.txt`
-files in the delivery folder show the tone.
+effect (a number the clip is about is welcome). Only what the clip says and what
+`events/<event>/README.md` holds. Keep it timeless (no date) and put no URL in it. The
+link in bio goes to the website (mantova.dev), not to the talks: the full talks are on
+the YouTube channel.
 
 The caption, in short paragraphs:
 
@@ -22,18 +23,11 @@ The caption, in short paragraphs:
    time, then the first name), what happens, a concrete example or number from the
    clip or the talk's slides, and why it matters.
 3. One call to action on its own line, which may end with one emoji (⚡, 🗂️, 🛠️):
-   - a clip of a talk: the full talk, tied to the clip's topic, in a different form
-     each time, as one or two complete, natural sentences, never a clipped phrase.
-     These are ideas, not a template: naming the speaker, asking the reader a
-     question, pointing at what else the talk covers all work, mix them freely. Ways in: a question about the reader ("Vuoi scoprire di più su come
-     misurare i consumi dei tuoi programmi? ..."),
-     "se ti interessa l'argomento ...", "se anche tu ... ", "approfondisci ...",
-     "riguarda ...", "il resto della chiacchierata, con le domande del pubblico, ...",
-     "curioso di sapere com'è andata a finire? ...". Ways out: "è sul canale YouTube
-     di Mantova Dev", "lo trovi sul nostro canale YouTube", "ti aspetta sul nostro
-     canale". Never "link in bio" for a talk.
-     Never the same wording as the post before; never a stock formula on its own
-     ("Il talk completo lo trovi su YouTube.").
+   - a clip of a talk: the full talk on the Mantova Dev YouTube channel, tied to the
+     clip's topic, as one or two complete, natural sentences (a question to the
+     reader, the speaker by name, what else the talk covers, the questions from the
+     audience). Never the same wording as the post before, never a stock formula on
+     its own ("Il talk completo lo trovi su YouTube."), never "link in bio".
    - any other reel: what fits it, such as coming to the next event ("Iscriviti
      tramite il link in bio per farci sapere se ci sarai."), following the page, or
      something on the reel's topic.
@@ -62,13 +56,12 @@ Vuoi scoprire di più su come misurare i consumi dei tuoi programmi? Trovi il ta
 #mantovadev #greencomputing #linux #opensource #mantova
 ```
 
-The video has no end card (reels loop): the call to action lives only in the caption.
-
 ## Looks
 
-This is the base preset. Clips of a talk use `mantovadev-talk`; reels about Mantova
-Dev or its events (e.g. "chi siamo") use `mantovadev-events`. Both extend this one,
-so these conventions apply to both.
+This is the base preset. Clips of a talk use `mantovadev-talk` (the talks of #6,
+`mantovadev-talk-ifweb-notion`); reels about Mantova Dev or its events (e.g. "chi
+siamo") use `mantovadev-events`. Each has a `-stack` version, slide above and camera
+below. All extend this one, so these conventions apply to all.
 
 ## Delivery
 
@@ -76,8 +69,8 @@ One folder per post, default in `~/Movies/MD`:
 
 ```
 YYYYMMDD-mantovadev-<slug>/   # today's date
-  video.mp4                   # final/<NN> - <name>/Reel.mp4, or the montage
-  cover.png                   # final/<NN> - <name>/Cover.png
+  video.mp4                   # final/<NN> - <name>/Reel.mp4 (or Reel (<label>).mp4), or the montage
+  cover.png                   # final/<NN> - <name>/Cover.png (or Cover (<label>).png)
   post.txt                    # final/<NN> - <name>/Descrizione post.txt, as below
 ```
 

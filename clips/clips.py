@@ -110,7 +110,8 @@ DROP_AHEAD = 0.3
 # edge that finds no pause tries again at these louder floors.
 DROP_NOISE_LADDER = (-30, -25)
 DROP_SEP = " ... "          # --drop "ID=first words ... last words"
-DROP_TIMES_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$")  # --drop "ID=12.4-14.5", clip seconds
+# A-B in seconds: --drop "ID=12.4-14.5" (clip seconds), burn --mute and --tone (final clip seconds)
+STRETCH_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$")
 # Sound between two words that no word covers: a hesitation whisper left out, or speech
 # past the last word. Reported, never cut on its own.
 UNTRANSCRIBED_MIN_S = 0.7   # less is often a long word (numbers: "494") whose end is estimated short
@@ -185,13 +186,13 @@ PRESET = {
     # the camera's colour: a cast (a yellow room) is measured and taken out, this share of
     # it (0: never), when it is larger than threshold; slides and screens are left alone
     "picture": {"white_balance": 0.5, "threshold": 0.04, "max": 0.12},
-    # the finished clip: at the canvas size times scale (1: 1080x1920; 2 doubles it before
-    # the logos and captions go on), encoded at crf with the colour converted sharply, the
-    # video bitrate held so the file stays under max_mb
-    "output": {"scale": 1, "crf": 14, "max_mb": 20},
+    # the finished clip: encoded at crf with the colour converted sharply, the video
+    # bitrate held so the file stays under max_mb
+    "output": {"crf": 14, "max_mb": 20},
     "style": {                   # colours are RRGGBB
         "background": "111111",  # the canvas
-        "font": "Sans Bold",     # captions and cover labels
+        "font": "Arial",         # the font family: captions and labels in its Bold, texts in
+                                 # their weight; the CLIPS_FONT environment variable overrides it
         "text": "FFFFFF",        # caption words
         "accent": "FFD23F",      # the box under the spoken word, cover labels
         "accent_text": "111111", # the word on the box, the cover subtitle
@@ -213,8 +214,8 @@ PRESET = {
             # [{"file", "x", "y", "align": left|center|right, "w" (default: the image's own),
             #   "anchor": top|bottom (follows that edge of a picture shorter than the box)}]
             "images": [],
-            # [{"text" ({event}: YYYY-MM-DD), "font", "size", "colour", "x", "y" (top of the
-            #   line box), "align", "line_height", "anchor"}]
+            # [{"text" ({event}: YYYY-MM-DD), "weight" of the font (default Medium), "size",
+            #   "colour", "x", "y" (top of the line box), "align", "line_height", "anchor"}]
             "texts": [],
             "captions": {
                 "y": 1328,           # top of the line (and of the box); follows the picture's bottom
@@ -259,7 +260,6 @@ PRESET = {
             "lines_y": 865,      # first line; each next one line_step lower
             "line_size": 100,
             "line_step": 110,
-            "sub_font": "Sans",
             "sub_gap": 80,       # subtitle, this far below the last line's step
             "sub_size": 60,
             "link_y": 1450,
@@ -393,16 +393,27 @@ def _sfnt_tables(data: bytes, offset: int = 0) -> dict:
 
 
 def _sfnt_names(data: bytes, tables: dict) -> dict:
-    """{name id: text} from the Windows Unicode records of the name table."""
+    """{name id: {lowercase texts}} from the name table, in every language (Arial Bold
+    lists its Catalan name, "Arial Negreta", first): the Unicode records, and the Mac
+    Roman ones, where older Apple fonts (Helvetica) keep their names."""
     start, _ = tables["name"]
     _, count, strings = struct.unpack(">HHH", data[start:start + 6])
     names = {}
     for i in range(count):
         pid, eid, _, nid, length, off = struct.unpack(">6H", data[start + 6 + 12 * i:start + 18 + 12 * i])
-        if pid == 3 and eid in (0, 1, 10) and nid not in names:
-            raw = data[start + strings + off:start + strings + off + length]
-            names[nid] = raw.decode("utf-16-be", "replace")
+        raw = data[start + strings + off:start + strings + off + length]
+        if pid == 0 or (pid == 3 and eid in (0, 1, 10)):
+            names.setdefault(nid, set()).add(raw.decode("utf-16-be", "replace").lower())
+        elif pid == 1 and eid == 0:
+            names.setdefault(nid, set()).add(raw.decode("mac_roman", "replace").lower())
     return names
+
+
+def look_font(weight: str = "") -> str:
+    """The look's font family (the preset's style.font, or CLIPS_FONT to use another
+    installed font without touching the presets), in a weight: "Satoshi Bold"."""
+    family = os.environ.get("CLIPS_FONT") or PRESET["style"]["font"]
+    return f"{family} {weight}".strip()
 
 
 FONT_CACHE = {}
@@ -410,7 +421,7 @@ FONT_CACHE = {}
 
 def find_font(name: str):
     """(path, data, table offset) of the installed font whose full name is name (e.g.
-    "Aeonik Pro Bold"), or whose typographic family plus subfamily is. Variable fonts are
+    "Satoshi Bold"), or whose typographic family plus subfamily is. Variable fonts are
     skipped: libass draws only their default weight."""
     if name in FONT_CACHE:
         return FONT_CACHE[name]
@@ -430,15 +441,15 @@ def find_font(name: str):
                     if "fvar" in tables:
                         continue
                     names = _sfnt_names(data, tables)
-                    full = names.get(4, "")
-                    typo = f"{names.get(16, names.get(1, ''))} {names.get(17, names.get(2, ''))}"
-                    if want in (full.lower(), typo.lower(), typo.lower().removesuffix(" regular")):
+                    typo = {f"{family} {sub}" for family in names.get(16) or names.get(1, ())
+                            for sub in names.get(17) or names.get(2, ())}
+                    if want in names.get(4, set()) | typo | {t.removesuffix(" regular") for t in typo}:
                         FONT_CACHE[name] = (path, data, off)
                         return FONT_CACHE[name]
             except (struct.error, KeyError, OSError):
                 continue
-    fail(f"font \"{name}\" is not installed (or only as a variable font). Install it, or put a "
-         f"static copy in {repo_root() / 'fonts'}.")
+    fail(f"font \"{name}\" is not installed (or only as a variable font). Install it, put a static "
+         f"copy in {repo_root() / 'fonts'}, or set CLIPS_FONT to another installed family.")
 
 
 FONT_METRICS = {}
@@ -466,7 +477,7 @@ def font_metrics(name: str) -> dict:
     cstart = t["cmap"][0]
     count = struct.unpack(">H", data[cstart + 2:cstart + 4])[0]
     subtables = [struct.unpack(">HHI", data[cstart + 4 + 8 * i:cstart + 12 + 8 * i]) for i in range(count)]
-    for pid, eid, sub in sorted(subtables, key=lambda s: (s[0], s[1]) != (3, 10)):
+    for _, _, sub in sorted(subtables, key=lambda s: (s[0], s[1]) != (3, 10)):
         base = cstart + sub
         fmt = struct.unpack(">H", data[base:base + 2])[0]
         if fmt == 12:
@@ -617,10 +628,8 @@ def cmd_ingest(args, root: Path, work_dir: Path):
                 break
             except OSError:
                 continue
-    if linked:
-        pass
-    elif run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(source),
-              "-c", "copy", "-map", "0", "-movflags", "+faststart", str(out_mp4)]).returncode:
+    if not linked and run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(source),
+                           "-c", "copy", "-map", "0", "-movflags", "+faststart", str(out_mp4)]).returncode:
         fail("remux to mp4 failed")
 
     print("Audio streams in source (pick a mic-only one with --audio-track):")
@@ -1305,10 +1314,6 @@ def dtw_words(model: Path, wav: Path, raw_prefix: Path, prompt: str = ""):
     return words_from_raw(load_json(Path(str(raw_prefix) + ".json")))
 
 
-LOOK = "plain"     # the preset this run uses, by name: finished clips and covers carry it
-TAG = ""           # burn --tag: a second version in the same look (final/clip_<id>.<look>.<tag>.mp4)
-
-
 def clip_paths(work_dir: Path, clip_id: int):
     """(folder, base) of a clip's working files: the cut, the words, the tightened clip,
     captions, graphs. They live in edit/; final/ holds only what gets posted."""
@@ -1337,13 +1342,13 @@ def clip_folder(work_dir: Path, clip_id: int, name: str = None) -> Path:
     return final / want
 
 
-def finished_path(work_dir: Path, clip_id: int, kind: str = "mp4") -> Path:
+def finished_path(work_dir: Path, clip_id: int, kind: str = "mp4", tag: str = "") -> Path:
     """final/<NN> - <name>/Reel (<label>).mp4 or Cover (<label>).png, named for a person:
     the preset's label in brackets (none for the main look), so a clip in several looks
     keeps them all; --tag adds a number ("Cover 2") or a word ("Reel (zoom fluido)")."""
     base = {"mp4": "Reel", "png": "Cover"}[kind]
-    number = TAG if TAG.isdigit() else ""
-    words = [w for w in (PRESET["label"], "" if number else TAG.replace("-", " ")) if w]
+    number = tag if tag.isdigit() else ""
+    words = [w for w in (PRESET["label"], "" if number else tag.replace("-", " ")) if w]
     name = base + (f" {number}" if number else "") + (f" ({', '.join(words)})" if words else "")
     return clip_folder(work_dir, clip_id) / f"{name}.{kind}"
 
@@ -1391,9 +1396,14 @@ def align_clip(base: Path, model: Path, glossary):
 
 def clip_ids(args, work_dir):
     """--ids, else every chosen candidate."""
-    if args.ids:
-        return sorted(parse_ids(args.ids))
-    return sorted(c["id"] for c in load_json(work_dir / "highlights.json")["candidates"] if c.get("chosen"))
+    cands = load_json(work_dir / "highlights.json")["candidates"]
+    if not args.ids:
+        return sorted(c["id"] for c in cands if c.get("chosen"))
+    ids = parse_ids(args.ids)
+    unknown = ids - {c["id"] for c in cands}
+    if unknown:
+        fail(f"no candidate {', '.join(map(str, sorted(unknown)))} in highlights.json")
+    return sorted(ids)
 
 
 def read_words(path: Path):
@@ -1577,7 +1587,7 @@ def plan_drop(words, quiet_levels, fps, video_start, spec: str, clip_id, keep_ga
     edges then sit inside them, and between them the pause left over is as long as any
     other shortened pause. Or "start-end" in clip seconds, taken as given: for sound the
     words file does not hold."""
-    times = DROP_TIMES_RE.match(spec)
+    times = STRETCH_RE.match(spec)
     if times:
         start, end = float(times.group(1)), float(times.group(2))
         if not words or start >= end or start <= words[0]["s"] or end >= words[-1]["e"]:
@@ -1987,9 +1997,13 @@ def ass_colour(hex_rgb: str) -> str:
     return f"&H00{h[4:6]}{h[2:4]}{h[0:2]}".upper()
 
 
+def ass_text(text: str) -> str:
+    """Text libass draws as written: { } and \\ would start override tags."""
+    return text.replace("{", "(").replace("}", ")").replace("\\", "/")
+
+
 def display(word: str, style) -> str:
-    text = word.rstrip(STRIP_PUNCT).lstrip("¿¡")
-    text = text.replace("{", "(").replace("}", ")").replace("\\", "/")
+    text = ass_text(word.rstrip(STRIP_PUNCT).lstrip("¿¡"))
     return text.upper() if style["uppercase"] else text
 
 
@@ -2011,8 +2025,8 @@ def make_chunks(words, fits):
 
 def ass_header(*styles) -> str:
     """An .ass file header for the vertical canvas. Each style is (name, font, size, colour,
-    outline, shadow, alignment, margin_v). A bold is often not a family of its own (Aeonik
-    Pro Bold is the bold of Aeonik Pro), so a font name ending in " Bold" sets the bold flag.
+    outline, shadow, alignment, margin_v). A bold is often not a family of its own (Satoshi
+    Bold is the bold of Satoshi), so a font name ending in " Bold" sets the bold flag.
     "YCbCr Matrix: None": colours as written; without it libass shifts them (03E0CF came out
     00C9D0, off from the logos)."""
     lines = [f"Style: {name},{font.removesuffix(' Bold')},{size:.2f},{colour},{colour},&H00000000,&H80000000,"
@@ -2065,7 +2079,7 @@ def build_captions(words, duration: float, fps: float, cap) -> list:
     slides from each word to the next as it is spoken, taking its width. The word under the
     box turns accent_text: the same words, clipped to the box, drawn on top."""
     st = PRESET["style"]
-    font, px = st["font"], cap["size"]
+    font, px = look_font("Bold"), cap["size"]
     shown = {id(w): display(w["w"], st) for w in words}
     widths = {id(w): text_width(shown[id(w)], font, px) for w in words}
 
@@ -2131,13 +2145,14 @@ def text_box(item, values) -> tuple:
     """(left, top, width, height, ass line) of a layout text: its template filled from values,
     aligned at x (left, center or right), its line box starting at y."""
     text = item["text"].format(**values)
-    width = text_width(text, item["font"], item["size"])
+    font = look_font(item.get("weight", "Medium"))
+    width = text_width(text, font, item["size"])
     height = item["size"] * item.get("line_height", 1.3)
     align = item.get("align", "left")
     left = item["x"] - {"left": 0, "center": width / 2, "right": width}[align]
     an = {"left": 4, "center": 5, "right": 6}[align]
-    line = (f"{{\\an{an}\\pos({item['x']:.1f},{item['y'] + height / 2:.1f})\\fn{item['font'].removesuffix(' Bold')}"
-            f"\\b{1 if item['font'].endswith(' Bold') else 0}\\fs{ass_size(item['font'], item['size']):.2f}"
+    line = (f"{{\\an{an}\\pos({item['x']:.1f},{item['y'] + height / 2:.1f})\\fn{font.removesuffix(' Bold')}"
+            f"\\b{1 if font.endswith(' Bold') else 0}\\fs{ass_size(font, item['size']):.2f}"
             f"\\c{ass_colour(item['colour'])}}}{text}")
     return left, item["y"], width, height, line
 
@@ -2151,16 +2166,15 @@ def image_box(item) -> tuple:
     return left, item["y"], w, h
 
 
-def overlay_images(images, first_input: int, label: str, zoom: float = 1):
-    """ffmpeg inputs and filter steps that place the layout's images on [label], a frame
-    zoom times the canvas (an image file drawn at 2x stays sharp on a doubled frame)."""
+def overlay_images(images, first_input: int, label: str):
+    """ffmpeg inputs and filter steps that place the layout's images on [label]."""
     inputs, steps = [], []
     for n, item in enumerate(images):
         left, top, w, _ = image_box(item)
         inputs += ["-loop", "1", "-i", str(item["file"])]
         k = first_input + n
-        steps.append(f"[{k}:v]scale={round(w * zoom)}:-1:flags=lanczos[im{n}];"
-                     f"[{label}][im{n}]overlay={round(left * zoom)}:{round(top * zoom)}:shortest=1[{label}{n}]")
+        steps.append(f"[{k}:v]scale={round(w)}:-1:flags=lanczos[im{n}];"
+                     f"[{label}][im{n}]overlay={round(left)}:{round(top)}:shortest=1[{label}{n}]")
         label = f"{label}{n}"
     return inputs, steps, label
 
@@ -2298,7 +2312,7 @@ def background_graph(spec, mask_input: int, noise_input: int, fps: str, label: s
     else:
         blocks = "blk"
     steps.append(f"[{blocks}]format=gbrap[blka];[blka][mask]alphamerge[blocks]")
-    steps.append(f"[bgc][blocks]overlay=0:0:shortest=1,format=gbrp[bgb]")
+    steps.append("[bgc][blocks]overlay=0:0:shortest=1,format=gbrp[bgb]")
     if spec["noise"]:
         steps.append(f"[bgb][n2]blend=all_mode=overlay:all_opacity={spec['noise_opacity']}:shortest=1[{label}]")
     else:
@@ -2327,67 +2341,121 @@ def scene_crop(scene: str, show: str) -> str:
     return f"{w}:{h}:{x}:{y}"
 
 
-def clip_framing(work_dir: Path, args, ids):
-    """{clip id: (crop or None, fit)}. Like the crop, the framing belongs to the clip and is
-    stored on its candidate: --scene and --show (a slot of the OBS layouts) or --crop set it,
-    "none" clears it. A camera fills the picture box (its sides cut); the screen fits inside
-    it whole. --fit overrides that."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    crop = fit = None
+def check_crop(crop: str) -> str:
+    """--crop: W:H:X:Y in recording pixels, or "none"; checked before it is stored."""
+    if crop != "none" and not re.fullmatch(r"\d+:\d+:\d+:\d+", crop):
+        fail(f"--crop {crop}: give W:H:X:Y in recording pixels, e.g. 898:720:500:100, or none")
+    return crop
+
+
+def framing_options(args) -> dict:
+    """The picture's crop and fit, and the screen slot, as burn's options give them (None:
+    not given). --scene and --show pick a slot of the OBS layouts, --crop a part of the
+    recording ("none" clears it). A camera fills the picture box (its sides cut); the
+    screen fits inside it whole; --fit overrides that. --scene also gives its screen slot,
+    for a look with a screen box when the talk has no PDF (the PDF's pages, --slide, go
+    first); a scene of a single shot (a room camera) has none: its screen box takes the PDF
+    only."""
+    crop = fit = screen = None
     if args.scene or args.show:
         if not (args.scene and args.show):
             fail("give --scene and --show together")
         crop, fit = scene_crop(args.scene, args.show), ("fit" if args.show == "screen" else "fill")
+        screen = scene_crop(args.scene, "screen") if "screen" in stream_layouts()[args.scene] else "none"
     elif args.crop:
-        crop, fit = args.crop, "fill"
-    if args.fit:
-        fit = args.fit
-    if crop or fit:
-        for i in ids:
-            if crop:
-                cands[i].pop("crop", None)
-                if crop != "none":
-                    cands[i]["crop"] = crop
-            if fit:
-                cands[i]["fit"] = fit
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: (cands[i].get("crop"), cands[i].get("fit", "fill")) for i in ids}
+        crop, fit = check_crop(args.crop), "fill"
+    return {"crop": crop, "fit": args.fit or fit, "screen": screen}
 
 
-def clip_screen(work_dir: Path, args, ids) -> dict:
-    """{clip id: crop or None}: the scene's screen slot, for a look with a screen box when
-    the talk has no PDF (the PDF's pages, --slide, go first). --scene stores it along with
-    the camera. A recording of a single shot (a room camera) is never split in two: its
-    screen box takes the PDF only."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if args.scene:
-        crop = scene_crop(args.scene, "screen") if "screen" in stream_layouts().get(args.scene, {}) else None
-        for i in ids:
-            cands[i].pop("screen", None)
-            if crop:
-                cands[i]["screen"] = crop
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("screen") for i in ids}
+def parse_stretches(given, flag: str, regex, usage: str, make):
+    """A repeatable burn option: each value matched by regex (a stretch START-END first, in
+    the final clip's seconds) and made into a stored item by make. None when not given, []
+    when cleared ("none")."""
+    if not given:
+        return None
+    items = []
+    for spec in given:
+        if spec == "none":
+            continue
+        m = regex.match(spec)
+        if not m or float(m.group(1)) >= float(m.group(2)):
+            fail(f"{flag} {spec}: give {usage}")
+        items.append(make(m))
+    return items
+
+
+def slide_option(given):
+    """--slide A-B:PAGE: pages of the talk's PDF shown for a while, in the talk's order."""
+    slides = parse_stretches(given, "--slide", SLIDE_RE, "START-END:PAGE in the final clip's seconds, e.g. 6.5-11:20",
+                             lambda m: {"start": float(m.group(1)), "end": float(m.group(2)), "page": int(m.group(3))})
+    if slides:
+        slides.sort(key=lambda sl: sl["start"])
+        pages = [sl["page"] for sl in slides]
+        if pages != sorted(pages):
+            fail(f"--slide pages go back ({', '.join(map(str, pages))}): keep the talk's order, like the speaker")
+    return slides
+
+
+def zoom_option(given):
+    """--zoom A-B:W:H:X:Y[:whole]: stretches where the picture box shows a part of the
+    camera, such as the person speaking (recording pixels)."""
+    zooms = parse_stretches(given, "--zoom", ZOOM_RE,
+                            "START-END:W:H:X:Y[:whole], final clip seconds and recording pixels",
+                            lambda m: {"start": float(m.group(1)), "end": float(m.group(2)),
+                                       "crop": ":".join(m.group(k) for k in range(3, 7)), "whole": bool(m.group(7))})
+    if zooms:
+        zooms.sort(key=lambda z: z["start"])
+        if any(a["end"] > b["start"] for a, b in zip(zooms, zooms[1:])):
+            fail("--zoom stretches overlap")
+    return zooms
+
+
+def stretch_option(given, flag: str, example: str):
+    """--mute or --tone A-B: stretches of the final clip, sorted."""
+    stretches = parse_stretches(given, flag, STRETCH_RE, f"START-END in the final clip's seconds, e.g. {example}",
+                                lambda m: [float(m.group(1)), float(m.group(2))])
+    return None if stretches is None else sorted(stretches)
+
+
+def store(cands, ids, key: str, value):
+    """Burn's options belong to the clip: stored on its candidate, so later burns and the
+    cover keep them. None leaves what is stored; "none" or [] clears it."""
+    if value is None:
+        return
+    for i in ids:
+        cands[i].pop(key, None)
+        if value != "none" and value != []:
+            cands[i][key] = value
+
+
+def fill_crop(crop, size, box) -> tuple:
+    """(w, h, x, y): the crop (or the whole picture, of size) cut to the box's shape round
+    its middle, so it covers the box."""
+    bw, bh = box[2], box[3]
+    width, height = size
+    cx = cy = 0
+    if crop:
+        width, height, cx, cy = (int(v) for v in crop.split(":"))
+    if width / height > bw / bh:
+        w2 = round(height * bw / bh)
+        cx, width = cx + (width - w2) // 2, w2
+    else:
+        h2 = round(width * bh / bw)
+        cy, height = cy + (height - h2) // 2, h2
+    return width, height, cx, cy
 
 
 def picture_graph(crop, fit, size, box) -> tuple:
     """(filter for [0:v], x, y, w, h) placing the (cropped) picture in box [x, y, w, h]:
     fill covers the box, cutting the excess off the middle; fit shows it whole, centred."""
     bx, by, bw, bh = box
+    if fit == "fill":
+        w, h, x, y = fill_crop(crop, size, box)
+        return f"crop={w}:{h}:{x}:{y},scale={bw}:{bh},setsar=1", bx, by, bw, bh
     width, height = size
     cx = cy = 0
     if crop:
         width, height, cx, cy = (int(v) for v in crop.split(":"))
-    if fit == "fill":
-        if width / height > bw / bh:
-            w2 = round(height * bw / bh)
-            cx, width = cx + (width - w2) // 2, w2
-        else:
-            h2 = round(width * bh / bw)
-            cy, height = cy + (height - h2) // 2, h2
-        return f"crop={width}:{height}:{cx}:{cy},scale={bw}:{bh},setsar=1", bx, by, bw, bh
     if width / height > bw / bh:
         sw, sh = bw, round(bw * height / width / 2) * 2
     else:
@@ -2396,24 +2464,18 @@ def picture_graph(crop, fit, size, box) -> tuple:
             bx + (bw - sw) // 2, by + (bh - sh) // 2, sw, sh)
 
 
+def fit_in_box(w: int, h: int, colour: str) -> str:
+    """Filter steps showing a picture whole in a w x h box, centred on colour."""
+    return (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+            f"crop='min(iw,{w})':'min(ih,{h})',pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x{colour}")
+
+
 def anchored(item, shifts):
     """A layout item moved with the picture: "anchor": "top" follows its top edge, "bottom"
     its bottom edge (a picture shorter than the box, like slides, moves them in so the
     gaps stay as designed); no anchor stays put."""
     shift = shifts.get(item.get("anchor"), 0)
     return dict(item, y=item["y"] + shift) if shift else item
-
-
-def background_variant(work_dir: Path, given, ids) -> dict:
-    """{clip id: variant}: --background n picks another random background for the clip;
-    stored like the crop, so later burns and the cover keep it."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given is not None:
-        for i in ids:
-            cands[i]["background"] = given
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("background", 1) for i in ids}
 
 
 def layout_values(work_dir: Path) -> dict:
@@ -2436,33 +2498,6 @@ def ass_filter(name: str, cwd: Path) -> str:
 
 SLIDE_FADE = 0.2       # seconds a slide takes to appear and to go
 SLIDE_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?):(\d+)$")
-
-
-def clip_slides(work_dir: Path, given, ids) -> dict:
-    """{clip id: [{"start", "end", "page"}]}: pages of the talk's PDF shown in the picture
-    box for a while (--slide A-B:PAGE, final clip seconds, repeatable; "none" clears them).
-    Stored like the crop."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given:
-        slides = []
-        for spec in given:
-            if spec == "none":
-                continue
-            m = SLIDE_RE.match(spec)
-            if not m or float(m.group(1)) >= float(m.group(2)):
-                fail(f"--slide {spec}: give START-END:PAGE in the final clip's seconds, e.g. 6.5-11:20")
-            slides.append({"start": float(m.group(1)), "end": float(m.group(2)), "page": int(m.group(3))})
-        slides.sort(key=lambda sl: sl["start"])
-        pages = [sl["page"] for sl in slides]
-        if pages != sorted(pages):
-            fail(f"--slide pages go back ({', '.join(map(str, pages))}): keep the talk's order, like the speaker")
-        for i in ids:
-            cands[i].pop("slides", None)
-            if slides:
-                cands[i]["slides"] = slides
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("slides", []) for i in ids}
 
 
 def event_pdf(work_dir: Path) -> Path:
@@ -2499,33 +2534,6 @@ def render_slide(pdf: Path, page: int, out: Path):
 
 
 ZOOM_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?):(\d+):(\d+):(\d+):(\d+)(:whole)?$")
-
-
-def clip_zooms(work_dir: Path, given, ids) -> dict:
-    """{clip id: [{"start", "end", "crop"}]}: stretches where the picture box shows a part
-    of the camera, such as the person speaking (--zoom A-B:W:H:X:Y, final clip seconds and
-    recording pixels, repeatable; "none" clears them). Stored like the slides."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given:
-        zooms = []
-        for spec in given:
-            if spec == "none":
-                continue
-            m = ZOOM_RE.match(spec)
-            if not m or float(m.group(1)) >= float(m.group(2)):
-                fail(f"--zoom {spec}: give START-END:W:H:X:Y[:whole], final clip seconds and recording pixels")
-            zooms.append({"start": float(m.group(1)), "end": float(m.group(2)),
-                          "crop": ":".join(m.group(k) for k in range(3, 7)), "whole": bool(m.group(7))})
-        zooms.sort(key=lambda z: z["start"])
-        if any(a["end"] > b["start"] for a, b in zip(zooms, zooms[1:])):
-            fail("--zoom stretches overlap")
-        for i in ids:
-            cands[i].pop("zooms", None)
-            if zooms:
-                cands[i]["zooms"] = zooms
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("zooms", []) for i in ids}
 
 
 def white_balance(clip: Path, crop, seek=None) -> str:
@@ -2580,7 +2588,7 @@ def exposure(clip: Path, crop, spec) -> str:
     if proc.returncode or len(values) < 100:
         return ""
     mean = sum(values) / len(values) / 255
-    if mean >= spec["target"]:
+    if mean <= 0.01 or mean >= spec["target"]:      # black (no camera) or bright enough
         return ""
     gamma = min(spec["max"], math.log(mean) / math.log(spec["target"]))
     print(f"exposure: middle of the shot at {mean:.2f}, gamma {gamma:.2f}")
@@ -2595,25 +2603,13 @@ FOLLOW_MOVE = (2.5, 4.5)  # seconds a move takes, at least and at most; centred 
                           # speaker leaves the dead zone, so half of it comes before
 
 
-def clip_follow(work_dir: Path, given, ids) -> dict:
-    """{clip id: True/False}: whether the camera follows the speaker (--follow on|off,
-    stored)."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given:
-        for i in ids:
-            cands[i]["follow"] = given == "on"
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("follow", False) for i in ids}
-
-
 def follow_range(crop: str, size) -> tuple:
-    """(left, right) the follow shot may move between: the scene slot the crop is (a
-    camera slot of the OBS layouts), else the whole width of the recording."""
+    """(left, right) the follow shot may move between: the camera slot of the OBS layouts
+    the crop lies in, else the whole width of the recording."""
     w, h, x, y = (int(v) for v in crop.split(":"))
     for scene in stream_layouts().values():
-        for slot in scene.values():
-            sx, sy, sw, sh = slot
+        if "camera" in scene:
+            sx, sy, sw, sh = scene["camera"]
             if sx <= x and x + w <= sx + sw and sy <= y and y + h <= sy + sh:
                 return sx, sx + sw
     return 0, size[0]
@@ -2625,8 +2621,8 @@ def follow_graph(clip: Path, crop: str, size, box) -> str:
     where the picture moves (a slide change, which moves everything, is ignored), as a
     running median; the shot stays still while they stay near its centre and glides once,
     slow and eased, to centre them again when they leave, half of the glide before."""
-    first = picture_graph(crop, "fill", size, box)[0]
-    w, h, x, y = (int(v) for v in first.split(",")[0][5:].split(":"))
+    w, h, x, y = fill_crop(crop, size, box)
+    tail = f"scale={box[2]}:{box[3]},setsar=1"
     left, right = follow_range(crop, size)
     span = right - left
     cols = 96
@@ -2650,7 +2646,7 @@ def follow_graph(clip: Path, crop: str, size, box) -> str:
         centres.append(sum(c * wgt for c, wgt in enumerate(weight)) / total / cols * span + left)
     if not any(c is not None for c in centres):
         print("follow: no movement found, the shot stays put")
-        return first
+        return f"crop={w}:{h}:{x}:{y},{tail}"
     # the speaker's place: gaps filled with the last known one, then a running median
     known = next(c for c in centres if c is not None)
     filled = []
@@ -2683,7 +2679,7 @@ def follow_graph(clip: Path, crop: str, size, box) -> str:
             i += 1
     if not moves:
         print("follow: the speaker stays in the shot, it stays put")
-        return f"crop={w}:{h}:{shot:.1f}:{y},{first.split(',', 1)[1]}"
+        return f"crop={w}:{h}:{shot:.1f}:{y},{tail}"
     # x(t): still between moves, smootherstep through each
     expr = f"{moves[-1][3]:.1f}"
     for k in range(len(moves) - 1, -1, -1):
@@ -2692,7 +2688,7 @@ def follow_graph(clip: Path, crop: str, size, box) -> str:
         glide = f"{x0:.1f}+({x1 - x0:.1f})*{u}*{u}*{u}*({u}*({u}*6-15)+10)"
         expr = f"if(lt(t,{t0:.2f}),{x0:.1f},if(lt(t,{t1:.2f}),{glide},{expr}))"
     print(f"follow: {len(moves)} move(s): " + ", ".join(f"{t0:.1f}-{t1:.1f} s" for t0, t1, _, _ in moves))
-    return f"crop={w}:{h}:'{expr}':{y},{first.split(',', 1)[1]}"
+    return f"crop={w}:{h}:'{expr}':{y},{tail}"
 
 
 def zoom_graph(crop, size, box, zooms, move) -> str:
@@ -2700,8 +2696,7 @@ def zoom_graph(crop, size, box, zooms, move) -> str:
     shape) as the wide shot, each zoom a part of it, reached with a straight cut (move 0)
     or pushing in and out over move seconds, eased."""
     bw, bh = box[2], box[3]
-    first = picture_graph(crop, "fill", size, box)[0]       # crop=W:H:X:Y,scale=..,setsar=1
-    rw, rh, rx, ry = (int(v) for v in first.split(",")[0][5:].split(":"))
+    rw, rh, rx, ry = fill_crop(crop, size, box)
     terms_w, terms_x, terms_y = [], [], []
     for z in zooms:
         zw, zh, zx, zy = (int(v) for v in z["crop"].split(":"))
@@ -2726,14 +2721,139 @@ def zoom_graph(crop, size, box, zooms, move) -> str:
             f"crop={bw}:{bh}:'({'+'.join(terms_x)})*{k}':'({'+'.join(terms_y)})*{k}',setsar=1")
 
 
-def _burn_one(root, work_dir, clip_id, framing, variant, cut, slides=(), zooms=(), zoom_move=0, mutes=(),
-              tones=(), screen=None, follow=False):
+def burn_boxes(work_dir: Path, lay, slides) -> tuple:
+    """(layout, outer picture box) for this clip: the screen box narrowed to the slides'
+    shape (as tall, same centre: a 4:3 PDF in a 16:9 box), then the picture and screen
+    boxes moved inside the frame's border, the screen's outer box kept as "outer"."""
+    if lay["screen"] and slides:
+        sx0, sy0, sw0, sh0 = lay["screen"]["box"]
+        aspect = pdf_aspect(event_pdf(work_dir), slides[0]["page"])
+        if aspect < sw0 / sh0 - 0.01:
+            w = 2 * round(sh0 * aspect / 2)
+            lay = dict(lay, screen=dict(lay["screen"], box=[sx0 + (sw0 - w) // 2, sy0, w, sh0]))
+    outer = lay["video"]
+    if lay["frame"]:
+        w = lay["frame"]["width"]
+        lay = dict(lay, video=[outer[0] + w, outer[1] + w, outer[2] - 2 * w, outer[3] - 2 * w])
+        if lay["screen"]:
+            sx0, sy0, sw0, sh0 = lay["screen"]["box"]
+            lay["screen"] = dict(lay["screen"], box=[sx0 + w, sy0 + w, sw0 - 2 * w, sh0 - 2 * w],
+                                 outer=[sx0, sy0, sw0, sh0])
+    return lay, outer
+
+
+def camera_filter(clip: Path, clip_id, lay, crop, fit, zooms, zoom_move, follow) -> tuple:
+    """(filter, colour fix, (x, y, w, h)) of the picture in its box: the framing, the zooms
+    or the follow shot, and for a camera (not a screen) its white balance and exposure."""
+    size = ffprobe_size(clip)
+    vfilter, *vbox = picture_graph(crop, fit, size, lay["video"])
+    if zooms:
+        if fit != "fill":
+            fail(f"clip {clip_id}: --zoom works on a camera that fills the box, not with --fit fit")
+        vfilter = zoom_graph(crop, size, lay["video"], zooms, zoom_move)
+    if follow:
+        if zooms or fit != "fill" or not crop:
+            fail(f"clip {clip_id}: --follow needs a camera that fills the box (--crop or a camera slot), no --zoom")
+        vfilter = follow_graph(clip, crop, size, lay["video"])
+    colour = ""
+    if fit == "fill":       # a camera, not a screen
+        colour = white_balance(clip, crop) + exposure(clip, crop, lay["exposure"])
+    return colour + vfilter, colour, vbox
+
+
+def write_captions(path: Path, words, duration: float, fps: float, cap, texts):
+    """The clip's .ass: the layout's texts for the whole clip, then the captions."""
+    st = PRESET["style"]
+    font = look_font("Bold")
+    size = ass_size(font, cap["size"])
+    header = ass_header(
+        ("Word", font, size, ass_colour(st["text"]), 0, 0, 4, 0),
+        ("Active", font, size, ass_colour(st["accent_text"]), 0, 0, 4, 0),
+        ("Box", font, 10, ass_colour(st["accent"]), 0, 0, 7, 0),
+        ("Text", font, 40, ass_colour(st["text"]), 0, 0, 4, 0))
+    events = [f"Dialogue: 0,{ass_time(0)},{ass_time(duration)},Text,,0,0,0,,{t[4]}" for t in texts]
+    events += build_captions(words, duration, fps, cap)
+    path.write_text(header + "\n".join(events) + "\n", encoding="utf-8-sig")
+
+
+def picture_steps(vfilter, colour, vbox, wholes, screen, screen_box) -> list:
+    """Filter steps from [0:v] to [pic], the picture for its box, with each ":whole" zoom
+    on it: a part narrower than the box shown as it is, as tall as the box, its blurred
+    self at the sides (a small camera inset at the same scale as the rest). With a screen
+    slot, also [scrp]: the screen whole in the screen box."""
+    pic_out = "pic0" if wholes else "pic"
+    taps = "".join(f"[wh{k}]" for k in range(len(wholes)))
+    if screen_box and screen:
+        _, _, sw, sh = screen_box["box"]
+        steps = [f"[0:v]split={2 + len(wholes)}[cam][scr]{taps}", f"[cam]{vfilter}[{pic_out}]",
+                 f"[scr]crop={screen},{fit_in_box(sw, sh, screen_box['colour'])},setsar=1[scrp]"]
+    elif wholes:
+        steps = [f"[0:v]split={1 + len(wholes)}[cam]{taps}", f"[cam]{vfilter}[{pic_out}]"]
+    else:
+        steps = [f"[0:v]{vfilter}[pic]"]
+    under, (_, _, vw, vh) = pic_out, vbox
+    for k, z in enumerate(wholes):
+        out = "pic" if k == len(wholes) - 1 else f"picw{k}"
+        steps.append(f"[wh{k}]{colour}crop={z['crop']},setsar=1,split[whb{k}][whf{k}];"
+                     f"[whb{k}]scale={vw}:{vh}:force_original_aspect_ratio=increase,crop={vw}:{vh},"
+                     f"boxblur=24:3,eq=brightness=-0.08[whbb{k}];"
+                     f"[whf{k}]scale=-2:{vh}:flags=lanczos[whff{k}];"
+                     f"[whbb{k}][whff{k}]overlay=(W-w)/2:0[whc{k}];"
+                     f"[{under}][whc{k}]overlay=0:0:enable='between(t,{z['start']:.3f},{z['end'] - 0.001:.3f})'[{out}]")
+        under = f"picw{k}"
+    return steps
+
+
+def block_cells(spec, seed: str, avoid, around) -> tuple:
+    """(rng, lit cells) of a background: its random density map, seeded so the same clip
+    always gets the same one."""
+    rng = random.Random(seed)
+    density = random_density_map(rng, *spec["map"], spec)
+    return rng, lit_cells(spec, density, avoid, around)
+
+
+def slide_steps(work_dir: Path, clip_id, slides, duration: float, fps_text: str, box, colour: str,
+                in_screen: bool, label: str, first_input: int) -> tuple:
+    """(inputs, steps, label, files) placing the PDF's pages on [label], each whole in box
+    on colour: in the screen box a page stays until the next one; in the picture box it
+    fades in and out over its stretch."""
+    final = clip_paths(work_dir, clip_id)[0]
+    bx, by, bw, bh = box
+    inputs, steps, files = [], [], []
+    for k, slide in enumerate(slides):
+        a, b = slide["start"], min(slide["end"], duration)
+        if in_screen:
+            a = 0.0 if k == 0 else a
+            b = slides[k + 1]["start"] if k + 1 < len(slides) else duration
+        if a >= duration:
+            print(f"warning: clip {clip_id}: slide at {a:.1f} s starts after the end, skipped")
+            continue
+        png = final / f"clip_{clip_id}.slide{k}.png"
+        render_slide(event_pdf(work_dir), slide["page"], png)
+        files.append(png)
+        n = first_input + inputs.count("-i")
+        inputs += ["-loop", "1", "-framerate", fps_text, "-t", f"{duration:.3f}", "-i", png.name]
+        fade = ("null" if in_screen else
+                f"fade=t=in:st={a:.3f}:d={SLIDE_FADE}:alpha=1,fade=t=out:st={b - SLIDE_FADE:.3f}:d={SLIDE_FADE}:alpha=1")
+        steps.append(f"[{n}:v]{fit_in_box(bw, bh, colour)},format=rgba,{fade}[sl{k}];"
+                     f"[{label}][sl{k}]overlay={bx}:{by}:enable='between(t,{a:.3f},{b:.3f})'[slide{k}]")
+        label = f"slide{k}"
+    return inputs, steps, label, files
+
+
+def _burn_one(work_dir: Path, cand, zoom_move: float, tag: str):
+    """Burn one clip: its picture in the layout's boxes, the background, the layout's
+    images and texts, the captions and the sound, into its folder in final/."""
+    clip_id = cand["id"]
     final, base = clip_paths(work_dir, clip_id)
     words = read_words(Path(str(base) + ".words.tsv"))
-    clip, words = (edited_inputs(work_dir, clip_id, base, cut, words)
+    clip, words = (edited_inputs(work_dir, clip_id, base, cand["cut"], words)
                    or tightened_inputs(base, base.with_suffix(".mp4"), words))
-    st, lay = PRESET["style"], PRESET["layout"]["clip"]
-    cap, spec = lay["captions"], lay["blocks"]
+    st = PRESET["style"]
+    crop, fit, screen = cand.get("crop"), cand.get("fit", "fill"), cand.get("screen")
+    slides = cand.get("slides", [])
+    zooms = [z for z in cand.get("zooms", []) if not z.get("whole")]
+    wholes = [z for z in cand.get("zooms", []) if z.get("whole")]
     duration = ffprobe_duration(clip)
     if duration > TOO_LONG_S:
         # preview lets a cut run to RAW_TOO_LONG_S on the promise that tighten shortens it
@@ -2742,168 +2862,79 @@ def _burn_one(root, work_dir, clip_id, framing, variant, cut, slides=(), zooms=(
     num, _, den = fps_text.partition("/")
     fps = float(num) / float(den or 1)
     frames = math.ceil(duration * fps) + 1
-    crop, fit = framing
-    if lay["screen"] and slides:
-        # the slide box takes the slides' shape: as tall, narrower for 4:3, same centre
-        sx0, sy0, sw0, sh0 = lay["screen"]["box"]
-        aspect = pdf_aspect(event_pdf(work_dir), slides[0]["page"])
-        if aspect < sw0 / sh0 - 0.01:
-            w = 2 * round(sh0 * aspect / 2)
-            lay = dict(lay, screen=dict(lay["screen"], box=[sx0 + (sw0 - w) // 2, sy0, w, sh0]))
-    border = lay["frame"]
-    outer = lay["video"]
-    if border:
-        w = border["width"]
-        lay = dict(lay, video=[outer[0] + w, outer[1] + w, outer[2] - 2 * w, outer[3] - 2 * w])
-        if lay["screen"]:
-            sx0, sy0, sw0, sh0 = lay["screen"]["box"]
-            lay["screen"] = dict(lay["screen"], box=[sx0 + w, sy0 + w, sw0 - 2 * w, sh0 - 2 * w],
-                                 outer=[sx0, sy0, sw0, sh0])
-    vfilter, vx, vy, vw, vh = picture_graph(crop, fit, ffprobe_size(clip), lay["video"])
-    # ":whole" zooms: a part narrower than the box shown as it is, as tall as the box,
-    # its blurred self at the sides (a small camera inset at the same scale as the rest)
-    wholes = [z for z in zooms if z.get("whole")]
-    zooms = [z for z in zooms if not z.get("whole")]
-    if zooms:
-        if fit != "fill":
-            fail(f"clip {clip_id}: --zoom works on a camera that fills the box, not with --fit fit")
-        vfilter = zoom_graph(crop, ffprobe_size(clip), lay["video"], zooms, zoom_move)
-    if follow:
-        if zooms or fit != "fill" or not crop:
-            fail(f"clip {clip_id}: --follow needs a camera that fills the box (--crop or a camera slot), no --zoom")
-        vfilter = follow_graph(clip, crop, ffprobe_size(clip), lay["video"])
-    colour = ""
-    if fit == "fill":       # a camera, not a screen
-        colour = white_balance(clip, crop) + exposure(clip, crop, lay["exposure"])
-        vfilter = colour + vfilter
+
+    lay, outer = burn_boxes(work_dir, PRESET["layout"]["clip"], slides)
+    screen_box, border, spec = lay["screen"], lay["frame"], lay["blocks"]
+    if screen_box and not screen and not slides:
+        fail(f"clip {clip_id}: this look has a screen box: give the PDF's pages with --slide (each stays "
+             "until the next), or --scene with a screen slot")
+    vfilter, colour, vbox = camera_filter(clip, clip_id, lay, crop, fit, zooms, zoom_move, cand.get("follow", False))
+    vx, vy, vw, vh = vbox
     # a picture shorter than the box (slides) brings what is anchored to it along
     shifts = {"top": vy - lay["video"][1], "bottom": vy + vh - lay["video"][1] - lay["video"][3]}
     images = [anchored(item, shifts) for item in lay["images"]]
-    cap = anchored(dict(cap, anchor="bottom"), shifts)
-
-    # captions, texts; what the blocks keep clear of
+    cap = anchored(dict(lay["captions"], anchor="bottom"), shifts)
     texts = [text_box(anchored(item, shifts), layout_values(work_dir)) for item in lay["texts"]]
+    ass_name = f"clip_{clip_id}.ass"
+    write_captions(final / ass_name, words, duration, fps, cap, texts)
+    out_path = finished_path(work_dir, clip_id, "mp4", tag)
+
+    # the background, its blocks clear of the boxes, the captions, the images and texts
     avoid = [tuple(outer), (cap["center"] - cap["max_width"] / 2, cap["y"], cap["max_width"], cap["height"])]
-    screen_box = lay["screen"]
     if screen_box:
-        if not screen and not slides:
-            fail(f"clip {clip_id}: this look has a screen box: give the PDF's pages with --slide (each stays "
-                 "until the next), or --scene with a screen slot")
         avoid.append(tuple(screen_box.get("outer", screen_box["box"])))
     around = [image_box(item) for item in images] + [t[:4] for t in texts]
-    header = ass_header(
-        ("Word", st["font"], ass_size(st["font"], cap["size"]), ass_colour(st["text"]), 0, 0, 4, 0),
-        ("Active", st["font"], ass_size(st["font"], cap["size"]), ass_colour(st["accent_text"]), 0, 0, 4, 0),
-        ("Box", st["font"], 10, ass_colour(st["accent"]), 0, 0, 7, 0),
-        ("Text", st["font"], 40, ass_colour(st["text"]), 0, 0, 4, 0))
-    events = [f"Dialogue: 0,{ass_time(0)},{ass_time(duration)},Text,,0,0,0,,{t[4]}" for t in texts]
-    events += build_captions(words, duration, fps, cap)
-    ass_name = f"clip_{clip_id}.ass"
-    out_path = finished_path(work_dir, clip_id)
-    out_name = str(out_path)
-    (final / ass_name).write_text(header + "\n".join(events) + "\n", encoding="utf-8-sig")
-
-    inputs = ["-i", clip.name]
-    pic_out = "pic0" if wholes else "pic"
-    if screen_box and screen:
-        sx, sy, sw, sh = screen_box["box"]
-        steps = [f"[0:v]split={2 + len(wholes)}[cam][scr]{''.join(f'[wh{k}]' for k in range(len(wholes)))}",
-                 f"[cam]{vfilter}[{pic_out}]",
-                 f"[scr]crop={screen},scale={sw}:{sh}:force_original_aspect_ratio=decrease,"
-                 f"crop='min(iw,{sw})':'min(ih,{sh})',pad={sw}:{sh}:(ow-iw)/2:(oh-ih)/2:color=0x{screen_box['colour']},setsar=1[scrp]"]
-    elif wholes:
-        steps = [f"[0:v]split={1 + len(wholes)}[cam]{''.join(f'[wh{k}]' for k in range(len(wholes)))}",
-                 f"[cam]{vfilter}[{pic_out}]"]
-    else:
-        steps = [f"[0:v]{vfilter}[pic]"]
-    under_pic = pic_out
-    for k, z in enumerate(wholes):
-        bw_, bh_ = vw, vh
-        steps.append(f"[wh{k}]{colour}crop={z['crop']},setsar=1,split[whb{k}][whf{k}];"
-                     f"[whb{k}]scale={bw_}:{bh_}:force_original_aspect_ratio=increase,crop={bw_}:{bh_},"
-                     f"boxblur=24:3,eq=brightness=-0.08[whbb{k}];"
-                     f"[whf{k}]scale=-2:{bh_}:flags=lanczos[whff{k}];"
-                     f"[whbb{k}][whff{k}]overlay=(W-w)/2:0[whc{k}];"
-                     f"[{under_pic}][whc{k}]overlay=0:0:enable='between(t,{z['start']:.3f},{z['end'] - 0.001:.3f})'"
-                     f"[{'pic' if k == len(wholes) - 1 else f'picw{k}'}]")
-        under_pic = f"picw{k}"
+    inputs, temp = ["-i", clip.name], []
+    steps = picture_steps(vfilter, colour, vbox, wholes, screen, screen_box)
     if spec["on"]:
-        rng = random.Random(f"{work_dir.name}:{clip_id}:{variant}")
+        rng, cells = block_cells(spec, f"{work_dir.name}:{clip_id}:{cand.get('background', 1)}", avoid, around)
         cols, rows = spec["grid"]
-        density = random_density_map(rng, *spec["map"], spec)
-        cells = lit_cells(spec, density, avoid, around)
-        mask_name = f"clip_{clip_id}.blocks.gray"
-        (final / mask_name).write_bytes(b"".join(block_mask(spec, cells, o) for o in block_offsets(rng, spec, frames)))
-        inputs += ["-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{cols}x{rows}", "-r", fps_text, "-i", mask_name]
+        mask = final / f"clip_{clip_id}.blocks.gray"
+        mask.write_bytes(b"".join(block_mask(spec, cells, o) for o in block_offsets(rng, spec, frames)))
+        temp.append(mask)
+        inputs += ["-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{cols}x{rows}", "-r", fps_text, "-i", mask.name]
         if spec["noise"]:
             inputs += ["-loop", "1", "-framerate", fps_text, "-i", str(spec["noise"])]
         steps.append(background_graph(spec, 1, 2, fps_text, "bg"))
-        first_image = 3 if spec["noise"] else 2
     else:
         steps.append(f"color=c=0x{st['background']}:s={CANVAS_W}x{CANVAS_H}:r={fps_text}[bg]")
-        first_image = 1
+
+    # the frame (the outer boxes in its colour), the picture, the screen box, the slides
     under = "bg"
-    if border:          # the frame: the outer boxes in its colour, the pictures inside
-        boxes = [outer] + ([lay["screen"]["outer"]] if lay["screen"] else [])
-        for k, (fx, fy, fw, fh) in enumerate(boxes):
+    if border:
+        for k, (fx, fy, fw, fh) in enumerate([outer] + ([screen_box["outer"]] if screen_box else [])):
             steps.append(f"color=c=0x{border['colour']}:s={fw}x{fh}[fr{k}];"
                          f"[{under}][fr{k}]overlay={fx}:{fy}:shortest=1[bgf{k}]")
             under = f"bgf{k}"
     steps.append(f"[{under}][pic]overlay={vx}:{vy}:shortest=1[base]")
-    slide_colour = st["background"]
-    bx, by, bw, bh = lay["video"]
-    if screen_box:
-        bx, by, bw, bh = screen_box["box"]         # slides from the PDF go in the screen box
-        slide_colour = screen_box["colour"]
+    label, box, slide_colour = "base", lay["video"], st["background"]
+    if screen_box:          # slides from the PDF go in the screen box
+        label, box, slide_colour = "base2", screen_box["box"], screen_box["colour"]
+        bx, by, bw, bh = box
         if screen:
             steps.append(f"[base][scrp]overlay={bx}:{by}:shortest=1[base2]")
-        else:                                      # slides only: the box empty in between
+        else:               # slides only: the box empty in between
             steps.append(f"color=c=0x{slide_colour}:s={bw}x{bh}[scrc];[base][scrc]overlay={bx}:{by}:shortest=1[base2]")
-    # slides from the PDF over the picture box (or the screen box), whole, fading in and out
-    label, slide_files = ("base2" if screen_box else "base"), []
-    slides = sorted(slides, key=lambda sl: sl["start"])
-    for k, slide in enumerate(slides):
-        a, b = slide["start"], min(slide["end"], duration)
-        if screen_box:
-            a = 0.0 if k == 0 else a
-            b = slides[k + 1]["start"] if k + 1 < len(slides) else duration
-        if a >= duration:
-            print(f"warning: clip {clip_id}: slide at {a:.1f} s starts after the end, skipped")
-            continue
-        png = final / f"clip_{clip_id}.slide{k}.png"
-        render_slide(event_pdf(work_dir), slide["page"], png)
-        slide_files.append(png)
-        n = inputs.count("-i")
-        inputs += ["-loop", "1", "-framerate", fps_text, "-t", f"{duration:.3f}", "-i", png.name]
-        steps.append(f"[{n}:v]scale={bw}:{bh}:force_original_aspect_ratio=decrease,"
-                     f"crop='min(iw,{bw})':'min(ih,{bh})',pad={bw}:{bh}:(ow-iw)/2:(oh-ih)/2:color=0x{slide_colour},format=rgba,"
-                     + ("null" if screen_box else
-                        f"fade=t=in:st={a:.3f}:d={SLIDE_FADE}:alpha=1,fade=t=out:st={b - SLIDE_FADE:.3f}:d={SLIDE_FADE}:alpha=1")
-                     + f"[sl{k}];"
-                     f"[{label}][sl{k}]overlay={bx}:{by}:enable='between(t,{a:.3f},{b:.3f})'[slide{k}]")
-        label = f"slide{k}"
-    first_image = inputs.count("-i")
-    out = PRESET["output"]
-    zoom = out["scale"]
-    if zoom != 1:            # pixels doubled as they are (blocks stay crisp), then logos and captions
-        steps.append(f"[{label}]scale={CANVAS_W * zoom}:{CANVAS_H * zoom}:flags=neighbor[up]")
-        label = "up"
-    image_inputs, image_steps, label = overlay_images(images, first_image, label, zoom)
-    inputs += image_inputs
-    steps += image_steps
+    more, more_steps, label, files = slide_steps(work_dir, clip_id, slides, duration, fps_text, box, slide_colour,
+                                                 bool(screen_box), label, inputs.count("-i"))
+    inputs, steps, temp = inputs + more, steps + more_steps, temp + files
+    more, more_steps, label = overlay_images(images, inputs.count("-i"), label)
+    inputs, steps = inputs + more, steps + more_steps
     # to the delivery format: colour halved with a sharp filter (the default smears the
     # edges of coloured boxes and logos), tagged BT.709 like the platforms expect
     steps.append(f"[{label}]{ass_filter(ass_name, final)},"
                  f"scale=flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709,format=yuv420p[out]")
-    voice = None
+
+    # the sound: its --tone stretches repaired, its --mute stretches silenced, then loudness
+    sound, tones, mutes = clip, cand.get("tones", []), mute_filter(cand.get("mutes", []))
     if tones:
-        voice = final / f"clip_{clip_id}.voice.wav"
-        repair_tone(clip, tones, voice)
-        audio_in = inputs.count("-i")
-        inputs += ["-i", voice.name]
-        steps.append(f"[{audio_in}:a]{loudnorm_filter(voice, mute_filter(mutes))}[au]")
-    else:
-        steps.append(f"[0:a]{loudnorm_filter(clip, mute_filter(mutes))}[au]")
+        sound = final / f"clip_{clip_id}.voice.wav"
+        repair_tone(clip, tones, sound)
+        temp.append(sound)
+        inputs += ["-i", sound.name]
+    steps.append(f"[{inputs.count('-i') - 1 if tones else 0}:a]{loudnorm_filter(sound, mutes)}[au]")
+
+    out = PRESET["output"]
     video_kbps = int(out["max_mb"] * 8000 * 0.92 / duration - 160)    # what fits under max_mb
     encode = ["-c:v", "libx264", "-crf", str(out["crf"]), "-maxrate", f"{video_kbps}k",
               "-bufsize", f"{video_kbps * 2}k", "-preset", "slow", "-pix_fmt", "yuv420p",
@@ -2911,22 +2942,21 @@ def _burn_one(root, work_dir, clip_id, framing, variant, cut, slides=(), zooms=(
               "-color_primaries", "bt709", "-color_trc", "bt709",
               "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(steps),
-           "-map", "[out]", "-map", "[au]", "-t", f"{duration:.3f}"] + encode + [out_name]
+           "-map", "[out]", "-map", "[au]", "-t", f"{duration:.3f}"] + encode + [str(out_path)]
     # Run inside edit/ so the ass filter gets a bare file name (no escaping needed).
     proc = run(cmd, cwd=final)
-    if spec["on"]:
-        (final / mask_name).unlink(missing_ok=True)
-    for png in slide_files:
-        png.unlink(missing_ok=True)
-    if voice:
-        voice.unlink(missing_ok=True)
+    for f in temp:
+        f.unlink(missing_ok=True)
     if proc.returncode != 0:
         fail("ffmpeg failed burning the clip (is the ass filter available? use ffmpeg-full on macOS)")
-    if not TAG:                                  # a tagged version is an alternative, not the clip
+    size = out_path.stat().st_size / 1e6
+    if size > out["max_mb"]:
+        print(f"warning: {out_path.name} is {size:.1f} MB, over the {out['max_mb']} MB the platforms take")
+    if not tag:                                  # a tagged version is an alternative, not the clip
         highlights = load_json(work_dir / "highlights.json")
         for c in highlights["candidates"]:
             if c["id"] == clip_id:
-                c["final"] = f"{out_path.parent.name}/{out_path.name}"   # what join uses: the last burned
+                c["final"] = out_path.name       # what join uses: the last burned (its folder can be renamed)
         save_json(work_dir / "highlights.json", highlights)
     print(f"Wrote {out_path}")
 
@@ -2935,15 +2965,21 @@ TONE_FADE = 0.3       # seconds a --tone repair takes to come in and go
 TONE_BANDS = (63, 125, 250, 500, 1000, 2000, 4000, 8000)   # Hz, octave bands a --tone repair matches
 
 
-def band_level(clip: Path, band: str, start=None, length=None) -> float:
-    """RMS level in dB of the clip's sound through band (an ffmpeg filter), over a stretch."""
+def band_levels(clip: Path, start=None, length=None) -> list:
+    """RMS level in dB of the clip's sound in each of TONE_BANDS, over a stretch (default:
+    the whole clip), all bands from one decode."""
     seek = (["-ss", f"{start:.3f}", "-t", f"{length:.3f}"] if start is not None else [])
-    proc = run(["ffmpeg", "-hide_banner", "-nostats", *seek, "-i", str(clip), "-vn",
-                "-af", f"{band},astats=metadata=0", "-f", "null", "-"], capture_output=True, text=True)
-    found = re.findall(r"RMS level dB: (-?[\d.]+|-inf)", proc.stderr)
-    if proc.returncode or not found or found[-1] == "-inf":
+    n = len(TONE_BANDS)
+    graph = (f"[0:a]asplit={n}{''.join(f'[b{k}]' for k in range(n))};"
+             + ";".join(f"[b{k}]bandpass=f={f}:width_type=o:w=1,astats=metadata=0" + ("[out]" if k == 0 else ",anullsink")
+                        for k, f in enumerate(TONE_BANDS)))
+    proc = run(["ffmpeg", "-hide_banner", "-nostats", *seek, "-i", str(clip), "-filter_complex", graph,
+                "-map", "[out]", "-f", "null", "-"], capture_output=True, text=True)
+    # each astats instance reports its channels, then Overall: the last value per instance
+    levels = dict(re.findall(r"\[Parsed_astats_(\d+) @ [^\]]+\] RMS level dB: (-?[\d.]+|-inf)", proc.stderr))
+    if proc.returncode or len(levels) != n or "-inf" in levels.values():
         fail(f"could not measure the sound of {clip}")
-    return float(found[-1])
+    return [float(levels[i]) for i in sorted(levels, key=int)]
 
 
 def repair_tone(clip: Path, tones, out: Path):
@@ -2952,16 +2988,15 @@ def repair_tone(clip: Path, tones, out: Path):
     away sounds muffled): each band moved by how far it is from the rest, cut up to 12 dB,
     lifted up to 6, faded in and out."""
     duration = ffprobe_duration(clip)
+    whole = band_levels(clip)
     parts, weights = [], []
     for k, (a, b) in enumerate(tones):
         b = min(b, duration)
         length = b - a
         gains = []
-        for f in TONE_BANDS:
-            band = f"bandpass=f={f}:width_type=o:w=1"
-            whole = 10 ** (band_level(clip, band) / 10) * duration
-            inside = 10 ** (band_level(clip, band, a, length) / 10) * length
-            rest = max(whole - inside, 1e-12) / max(duration - length, 1e-6)
+        for level, level_in in zip(whole, band_levels(clip, a, length)):
+            energy, inside = 10 ** (level / 10) * duration, 10 ** (level_in / 10) * length
+            rest = max(energy - inside, 1e-12) / max(duration - length, 1e-6)
             diff = 10 * math.log10(inside / length) - 10 * math.log10(rest)
             gains.append(min(6.0, max(-12.0, -diff)) if abs(diff) > 2 else 0.0)
         print(f"tone {a:.1f}-{b:.1f} s: " + ", ".join(f"{f} Hz {g:+.1f}" for f, g in zip(TONE_BANDS, gains)))
@@ -2980,62 +3015,18 @@ def repair_tone(clip: Path, tones, out: Path):
         fail("ffmpeg failed repairing the tone")
 
 
-def clip_tones(work_dir: Path, given, ids) -> dict:
-    """{clip id: [[start, end]]}: stretches whose sound is off from the rest (boomy,
-    muffled) to bring back in line (--tone A-B, repeatable; "none" clears them). Stored."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given:
-        tones = []
-        for spec in given:
-            if spec == "none":
-                continue
-            m = MUTE_RE.match(spec)
-            if not m or float(m.group(1)) >= float(m.group(2)):
-                fail(f"--tone {spec}: give START-END in the final clip's seconds, e.g. 9-15")
-            tones.append([float(m.group(1)), float(m.group(2))])
-        for i in ids:
-            cands[i].pop("tones", None)
-            if tones:
-                cands[i]["tones"] = sorted(tones)
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("tones", []) for i in ids}
-
-
 MUTE_FADE = 0.08      # seconds the sound takes to go and come back around a --mute
-MUTE_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$")
-
-
-def clip_mutes(work_dir: Path, given, ids) -> dict:
-    """{clip id: [[start, end]]}: stretches of the final clip with the sound off, such as
-    someone else starting to talk at the end (--mute A-B, repeatable; "none" clears them).
-    Stored like the slides."""
-    highlights = load_json(work_dir / "highlights.json")
-    cands = {c["id"]: c for c in highlights["candidates"]}
-    if given:
-        mutes = []
-        for spec in given:
-            if spec == "none":
-                continue
-            m = MUTE_RE.match(spec)
-            if not m or float(m.group(1)) >= float(m.group(2)):
-                fail(f"--mute {spec}: give START-END in the final clip's seconds, e.g. 51.8-52.5")
-            mutes.append([float(m.group(1)), float(m.group(2))])
-        for i in ids:
-            cands[i].pop("mutes", None)
-            if mutes:
-                cands[i]["mutes"] = sorted(mutes)
-        save_json(work_dir / "highlights.json", highlights)
-    return {i: cands[i].get("mutes", []) for i in ids}
 
 
 def mute_filter(mutes) -> str:
-    """An audio filter silencing each stretch, with a short fade either side ("" if none)."""
+    """An audio filter silencing each stretch, fading out over its first MUTE_FADE and back
+    in over its last, so the sound around it stays whole ("" if none). The gain is computed
+    every 64 samples: per audio frame (1024 to 4096 samples) the fade would be a step."""
     if not mutes:
         return ""
     f = MUTE_FADE
-    parts = [f"clip((t-{a - f:.3f})/{f},0,1)*clip(({b + f:.3f}-t)/{f},0,1)" for a, b in mutes]
-    return f"volume='1-min(1,{'+'.join(parts)})':eval=frame,"
+    parts = [f"clip((t-{a:.3f})/{f},0,1)*clip(({b:.3f}-t)/{f},0,1)" for a, b in mutes]
+    return f"asetnsamples=n=64:p=0,volume='1-min(1,{'+'.join(parts)})':eval=frame,"
 
 
 def measure_loudness(clip: Path, pre: str = "") -> dict:
@@ -3078,27 +3069,28 @@ def check_tag(tag: str) -> str:
 
 
 def cmd_burn(args, root: Path, work_dir: Path):
-    global TAG
-    if args.name is not None:
-        for i in clip_ids(args, work_dir):
-            clip_folder(work_dir, i, args.name)
-    if args.tag:
-        TAG = check_tag(args.tag)
     ids = clip_ids(args, work_dir)
-    framing = clip_framing(work_dir, args, ids)
-    variants = background_variant(work_dir, args.background, ids)
-    slides = clip_slides(work_dir, args.slide, ids)
-    zooms = clip_zooms(work_dir, args.zoom, ids)
-    mutes = clip_mutes(work_dir, args.mute, ids)
-    tones = clip_tones(work_dir, args.tone, ids)
-    screens = clip_screen(work_dir, args, ids)
-    follows = clip_follow(work_dir, args.follow, ids)
+    if args.name is not None:
+        if len(ids) != 1:
+            fail("--name names one clip: give its id with --ids")
+        clip_folder(work_dir, ids[0], args.name)
+    tag = check_tag(args.tag) if args.tag else ""
+    # the fonts first: a missing one should stop burn before the slow analysis passes
+    for font in {look_font("Bold")} | {look_font(t.get("weight", "Medium")) for t in PRESET["layout"]["clip"]["texts"]}:
+        find_font(font)
+    path = work_dir / "highlights.json"
+    highlights = load_json(path)
+    cands = {c["id"]: c for c in highlights["candidates"]}
+    options = {**framing_options(args), "background": args.background, "slides": slide_option(args.slide),
+               "zooms": zoom_option(args.zoom), "mutes": stretch_option(args.mute, "--mute", "51.8-52.5"),
+               "tones": stretch_option(args.tone, "--tone", "9-15"),
+               "follow": None if args.follow is None else args.follow == "on"}
+    for key, value in options.items():
+        store(cands, ids, key, value)
+    save_json(path, highlights)
     move = PRESET["layout"]["clip"]["zoom_move"] if args.zoom_move is None else args.zoom_move
-    cands = {c["id"]: c for c in load_json(work_dir / "highlights.json")["candidates"]}
     for clip_id in ids:
-        _burn_one(root, work_dir, clip_id, framing[clip_id], variants[clip_id], cands[clip_id]["cut"],
-                  slides[clip_id], zooms[clip_id], move, mutes[clip_id], tones[clip_id], screens[clip_id],
-                  follows[clip_id])
+        _burn_one(work_dir, cands[clip_id], move, tag)
 
 
 # ------------------------------------------------------------------ cover
@@ -3106,8 +3098,7 @@ def cmd_burn(args, root: Path, work_dir: Path):
 def title_label(lines, item, text_colour, x, y) -> tuple:
     """(height, width, ass lines) of a cover label: a box in the accent colour holding
     lines of text, left-aligned, with item's padding."""
-    st = PRESET["style"]
-    font, px = st["font"], item["size"]
+    font, px = look_font("Bold"), item["size"]
     pad_x, pad_y = item["pad"]
     step = px * item["line_height"]
     width = max(text_width(line, font, px) for line in lines) + 2 * pad_x
@@ -3121,22 +3112,22 @@ def title_label(lines, item, text_colour, x, y) -> tuple:
 
 def cmd_cover(args, root: Path, work_dir: Path):
     """final/<NN> - <name>/Cover.png: a photo (--photo) filling the canvas, or a frame of the
-    clip in the layout's frame box fading into the canvas colour, the blocks over it, the noise over both, the title (and an optional subtitle)
-    on labels in the accent colour, the layout's images."""
-    global TAG
-    if args.name is not None:
-        clip_folder(work_dir, parse_ids(args.ids).copy().pop(), args.name)
-    if args.tag:
-        TAG = check_tag(args.tag)
-    st, lay = PRESET["style"], PRESET["layout"]["cover"]
-    up = (lambda s: s.upper()) if st["uppercase"] else (lambda s: s)
-    lines = [up(line) for line in args.title]
-    if not 1 <= len(lines) <= lay["title"]["max_lines"]:
-        fail(f"give 1 to {lay['title']['max_lines']} --title lines")
-    ids = parse_ids(args.ids)
+    clip in the layout's frame box fading into the canvas colour, the blocks over it, the
+    noise over both, the title (and an optional subtitle) on labels in the accent colour,
+    the layout's images."""
+    ids = clip_ids(args, work_dir) if args.ids else []
     if len(ids) != 1:
         fail("give exactly one clip with --ids")
-    clip_id = ids.pop()
+    clip_id = ids[0]
+    if args.name is not None:
+        clip_folder(work_dir, clip_id, args.name)
+    tag = check_tag(args.tag) if args.tag else ""
+    cand = next(c for c in load_json(work_dir / "highlights.json")["candidates"] if c["id"] == clip_id)
+    st, lay = PRESET["style"], PRESET["layout"]["cover"]
+    up = (lambda s: s.upper()) if st["uppercase"] else (lambda s: s)
+    lines = [ass_text(up(line)) for line in args.title]
+    if not 1 <= len(lines) <= lay["title"]["max_lines"]:
+        fail(f"give 1 to {lay['title']['max_lines']} --title lines")
     final, base = clip_paths(work_dir, clip_id)
     if args.photo:
         source, seek = Path(args.photo).resolve(), []
@@ -3155,12 +3146,11 @@ def cmd_cover(args, root: Path, work_dir: Path):
         if not 0 <= args.at < ffprobe_duration(source):
             fail(f"--at is past the end of {source.name}")
         seek = ["-ss", str(args.at)]
-        crop, fit = clip_framing(work_dir, argparse.Namespace(scene=None, show=None, crop=None, fit=None), [clip_id])[clip_id]
-        if fit == "fit":
+        crop = cand.get("crop")
+        if cand.get("fit", "fill") == "fit":
             crop = None    # slides: the whole frame, the room and the speaker around them
-        if args.crop:
-            crop = args.crop    # a part of the recording for the cover only (not stored)
-    variant = background_variant(work_dir, None, [clip_id])[clip_id]
+        if args.crop:       # a part of the recording for the cover only (not stored)
+            crop = None if check_crop(args.crop) == "none" else args.crop
 
     # labels: the title, then the subtitle under it
     t, s = lay["title"], lay["subtitle"]
@@ -3170,14 +3160,15 @@ def cmd_cover(args, root: Path, work_dir: Path):
     avoid = [(t["x"], t["y"], title_w, title_h)]
     if args.subtitle:
         sub_y = t["y"] + title_h + s["gap"]
-        sub_h, sub_w, sub_lines = title_label([up(args.subtitle)], s, st["accent_text"], t["x"], sub_y)
+        sub_h, sub_w, sub_lines = title_label([ass_text(up(args.subtitle))], s, st["accent_text"], t["x"], sub_y)
         label_lines += sub_lines
         avoid.append((t["x"], sub_y, sub_w, sub_h))
     around = [image_box(item) for item in lay["images"]]
-    header = ass_header(("Word", st["font"], ass_size(st["font"], t["size"]), ass_colour(st["title_text"]), 0, 0, 4, 0),
-                        ("Box", st["font"], 10, ass_colour(st["accent"]), 0, 0, 7, 0))
+    font = look_font("Bold")
+    header = ass_header(("Word", font, ass_size(font, t["size"]), ass_colour(st["title_text"]), 0, 0, 4, 0),
+                        ("Box", font, 10, ass_colour(st["accent"]), 0, 0, 7, 0))
     ass_name = f"clip_{clip_id}.cover.ass"
-    out_path = finished_path(work_dir, clip_id, "png")
+    out_path = finished_path(work_dir, clip_id, "png", tag)
     out_name = str(out_path)
     (final / ass_name).write_text(header + "\n".join(label_lines) + "\n", encoding="utf-8-sig")
 
@@ -3208,10 +3199,8 @@ def cmd_cover(args, root: Path, work_dir: Path):
         steps = [f"[0:v]{pfilter}{look},format=gbrp,setpts=PTS-STARTPTS[photo]"]
     first_image = 1
     if spec["on"]:
-        rng = random.Random(f"{work_dir.name}:{clip_id}:{variant}:cover")
+        rng, cells = block_cells(spec, f"{work_dir.name}:{clip_id}:{cand.get('background', 1)}:cover", avoid, around)
         cols, rows = spec["grid"]
-        density = random_density_map(rng, *spec["map"], spec)
-        cells = lit_cells(spec, density, avoid, around)
         offset = (rng.uniform(-spec["reach"][0], spec["reach"][0]), rng.uniform(-spec["reach"][1], spec["reach"][1]))
         mask_name = f"clip_{clip_id}.cover.gray"
         (final / mask_name).write_bytes(block_mask(spec, cells, offset))
@@ -3248,11 +3237,12 @@ def cmd_cover(args, root: Path, work_dir: Path):
 # ==================================================================
 
 def finished_clip(work_dir: Path, clip_id: int) -> Path:
-    """The clip's finished file: the one burn wrote last (final/<NN> - <name>/<look>.mp4)."""
+    """The clip's finished file: the one burn wrote last, in the clip's folder in final/."""
     cand = next((c for c in load_json(work_dir / "highlights.json")["candidates"] if c["id"] == clip_id), None)
-    if not cand or not cand.get("final") or not (work_dir / "final" / cand["final"]).is_file():
+    path = cand and cand.get("final") and clip_folder(work_dir, clip_id) / cand["final"]
+    if not path or not path.is_file():
         fail(f"{work_dir.name}: clip {clip_id} is not burned yet")
-    return work_dir / "final" / cand["final"]
+    return path
 
 
 def build_card(out_dir: Path, card, root: Path) -> Path:
@@ -3262,15 +3252,15 @@ def build_card(out_dir: Path, card, root: Path) -> Path:
     st, lay = PRESET["style"], PRESET["layout"]["card"]
     lines = card["lines"]
     accent = card.get("accent", len(lines))
-    events = [(lay["lines_y"] + n * lay["line_step"], "Line", ("{\\c%s}" % ass_colour(st["accent"]) if n + 1 == accent else "") + text)
+    events = [(lay["lines_y"] + n * lay["line_step"], "Line", ("{\\c%s}" % ass_colour(st["accent"]) if n + 1 == accent else "") + ass_text(text))
               for n, text in enumerate(lines)]
     if card.get("subtitle"):
-        events.append((lay["lines_y"] + len(lines) * lay["line_step"] + lay["sub_gap"], "Sub", card["subtitle"]))
+        events.append((lay["lines_y"] + len(lines) * lay["line_step"] + lay["sub_gap"], "Sub", ass_text(card["subtitle"])))
     if card.get("link"):
-        events.append((lay["link_y"], "Footer", card["link"]))
-    ass = ass_header(("Line", st["font"], lay["line_size"], ass_colour(st["text"]), 0, 0, 8, 0),
-                     ("Sub", lay["sub_font"], lay["sub_size"], ass_colour(st["text"]), 0, 0, 8, 0),
-                     ("Footer", st["font"], lay["link_size"], ass_colour(st["accent"]), 0, 0, 8, 0))
+        events.append((lay["link_y"], "Footer", ass_text(card["link"])))
+    ass = ass_header(("Line", look_font("Bold"), lay["line_size"], ass_colour(st["text"]), 0, 0, 8, 0),
+                     ("Sub", look_font(), lay["sub_size"], ass_colour(st["text"]), 0, 0, 8, 0),
+                     ("Footer", look_font("Bold"), lay["link_size"], ass_colour(st["accent"]), 0, 0, 8, 0))
     ass += "".join(f"Dialogue: 0,{ass_time(0)},{ass_time(lay['duration'])},{name},,0,0,0,,{{\\an8\\pos({CANVAS_W // 2},{y})}}{text}\n"
                    for y, name, text in events)
     (out_dir / "card.ass").write_text(ass, encoding="utf-8-sig")
@@ -3325,8 +3315,7 @@ def cmd_join(args, root: Path, work_dir):
             atrim = f"atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS,"
             duration = b - a
         fade_out = duration - JOIN_FADE_OUT
-        size = f"{CANVAS_W * PRESET['output']['scale']}:{CANVAS_H * PRESET['output']['scale']}"
-        graph += (f"[{n}:v]{vtrim}scale={size}:flags=lanczos,fps={MONTAGE_FPS},setsar=1[v{n}];[{n}:a]{atrim}aresample=48000,afade=t=in:d={JOIN_FADE_IN},"
+        graph += (f"[{n}:v]{vtrim}scale={CANVAS_W}:{CANVAS_H}:flags=lanczos,fps={MONTAGE_FPS},setsar=1[v{n}];[{n}:a]{atrim}aresample=48000,afade=t=in:d={JOIN_FADE_IN},"
                   f"afade=t=out:st={fade_out:.3f}:d={JOIN_FADE_OUT}[a{n}];")
     inputs = [clip for clip, _ in segments]
     graph += "".join(f"[v{n}][a{n}]" for n in range(len(inputs))) + f"concat=n={len(inputs)}:v=1:a=1[v][a]"
@@ -3445,8 +3434,6 @@ def main(argv=None):
         load_preset(args.preset)
         # ingest.json keeps a bare name, so the event survives moving the repo
         args.preset = args.preset.name if args.preset.parent == root / "presets" else str(args.preset)
-        global LOOK
-        LOOK = Path(args.preset).name
     try:
         args.func(args, root, work_dir)
         sys.stdout.flush()
