@@ -30,11 +30,13 @@ in the design) and the language come from a preset, `clips/presets/<name>/`: a
 with `"extends"`. A graphic variant is another preset folder; no code changes.
 `ingest --preset <name>` records it for the event, and `--preset` on `burn`, `cover`
 or `join` overrides it for that run. Without one, clips are in English with a plain
-look.
+look (captions in Arial).
 
-Mantova Dev has a base, `mantovadev` (language, glossary, post conventions), and two
-looks from the design in Figma: `mantovadev-talk` for clips of a talk and
-`mantovadev-events` for reels about Mantova Dev and its events. The animated background
+Mantova Dev has a base, `mantovadev` (language, glossary, post conventions, wordmark),
+and looks from the design in Figma: `mantovadev-talk` for clips of a talk,
+`mantovadev-talk-ifweb-notion` for the talks of #6 (with the partners' logos) and
+`mantovadev-events` for reels about Mantova Dev and its events, each also as `-stack`
+(slide above, camera below). The animated background
 is the one of the stream overlays (`stream/overlay/background.js`) ported to the
 vertical canvas, with a random density for each clip, and `--scene` reads the OBS
 layouts in `stream/overlay/layouts.js`: the clips pipeline reads `stream/`, never
@@ -64,7 +66,8 @@ brew install ffmpeg-full whisper-cpp poppler
 ```
 
 - `ffmpeg-full`, not plain `ffmpeg`: the captions need `libass`.
-- `poppler` (`pdftoppm`): only to show slides from the talk's PDF (`burn --slide`).
+- `poppler` (`pdftoppm`, `pdfinfo`): only to show slides from the talk's PDF (`burn
+  --slide`).
 - On Windows: `winget install Gyan.FFmpeg oschwartz10612.Poppler`, and `whisper-cli`
   from the whisper.cpp releases on GitHub (the CUDA build with an NVIDIA card).
 - Python 3.9 or later, standard library only.
@@ -72,11 +75,17 @@ brew install ffmpeg-full whisper-cpp poppler
   `ggml-large-v3-turbo.bin` (about 1.5 GB) from
   https://huggingface.co/ggerganov/whisper.cpp and `ggml-silero-v5.1.2.bin` from
   https://huggingface.co/ggml-org/whisper-vad.
-- The fonts the preset names, installed on the machine as separate weights. `burn`
-  and `cover` measure the words from the font files and stop if a font is missing. A
-  font installed only as a variable font (one file for all weights, as Aeonik Pro on
-  some Windows machines) does not work with libass: put static copies of its weights
-  in `clips/fonts/` (gitignored), which is searched first and passed to ffmpeg.
+- The font family the preset names (`style.font`), installed on the machine as
+  separate weights: Bold for captions and labels, Medium for texts. `burn` and `cover`
+  measure the words from the font files and stop if a font is missing. A variable font
+  (one file for all weights) does not work with libass: put the static weights in
+  `clips/fonts/` (gitignored), which is searched first and passed to ffmpeg. The
+  Mantova Dev presets use Satoshi, the font of the stream overlays and the website:
+  free to use, also in videos, but its license forbids redistributing it, so never
+  commit it or pass the files on. Each person downloads it from fontshare.com and puts
+  `Satoshi-Regular.otf`, `-Medium.otf` and `-Bold.otf` in `clips/fonts/`. To use
+  another installed family without changing the presets, set `CLIPS_FONT`
+  (`CLIPS_FONT="Inter" clips/clips.py burn ...`).
 
 ## Where things live
 
@@ -84,7 +93,7 @@ brew install ffmpeg-full whisper-cpp poppler
   This is all that is committed.
 - `clips/work/<event>/`: everything a run produces. Gitignored and disposable.
   `edit/` has the working files; `final/` only what gets posted, one folder per clip,
-  `<NN> - <name>/`, with `Reel.mp4`, `Cover.png` (`Reel (Stack).mp4` and so on for
+  `<NN> - <name>/`, with `Reel.mp4`, `Cover.png` (`Reel (<label>).mp4` and so on for
   other looks) and `Descrizione post.txt`, ready to post as they are.
   A montage is `clips/work/<slug>/<slug>.mp4`.
 - `clips/models/`: Whisper models. Gitignored.

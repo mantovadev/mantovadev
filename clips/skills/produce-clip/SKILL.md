@@ -18,8 +18,7 @@ It also joins finished clips into a montage.
    one line with a box that slides from word to word as they are spoken. Brought to a
    common loudness (-14 LUFS). The preset's layout keeps everything clear of the
    TikTok and Shorts UI (top ~230 px, bottom ~345 px, action buttons on the right).
-   This is the finished video of a single-clip post: reels loop (the background ends
-   where it starts), so there is no end card.
+   This is the finished video of a single-clip post.
 4. `cover`: a 1080x1920 still to upload as the post's cover (Instagram, TikTok,
    YouTube Studio): a frame of the clip (or a photo) filling the canvas, blocks over
    it, a title label and logos, kept inside the 3:4 and 4:5 crops of profile grids
@@ -31,27 +30,27 @@ candidate. Working files are in `clips/work/<event>/edit/`: `clip_<id>.mp4` (the
 cut), `clip_<id>.words.tsv` (`start<TAB>end<TAB>word`, clip seconds: the file you
 edit), `clip_<id>.tight.mp4` (tightened, no captions), captions and graphs.
 `clips/work/<event>/final/` holds only what the human posts, one folder per clip,
-`<NN> - <name>/` (the clip's id, two digits, and its name: give it with `--name
-"<title>"` on `burn` or `cover` as soon as the reel has a title; stored, and the
-folder follows it). Inside, files named for a person: `Reel.mp4` and `Cover.png`
-for the main look, `Reel (Stack).mp4`, `Reel (Events).mp4` and so on for the others
-(the preset's `label`), so versions in other looks stay side by side, and
-`Descrizione post.txt`, the post text. Keep it that way: test stills, contact sheets
-and comparisons go in a scratch folder, never in `final/`. A second version the
-human wants to keep goes next to the first with `--tag` on `burn` or `cover`: words
-with dashes (`--tag zoom-fluido`: `Reel (zoom fluido).mp4`) or a number (`--tag 2`:
-`Cover 2.png`). Never delete a finished clip or cover without asking.
+`<NN> - <name>/` (give the name with `--name "<title>"` on `burn` or `cover` once the
+reel has a title), with `Reel.mp4` and `Cover.png` for the main look, `Reel
+(<label>).mp4` for another look (the preset's `label`), and `Descrizione post.txt`.
+Test stills, contact sheets and comparisons go in a scratch folder. A second version
+to keep: `--tag` on `burn` or `cover`, words with dashes (`--tag zoom-fluido`: `Reel
+(zoom fluido).mp4`) or a number (`--tag 2`: `Cover 2.png`). Never delete a finished
+clip or cover without asking.
 
 ## How
 
 Before the first command for a clip, ask the human which look it uses, with your
 guess and why: for Mantova Dev, `mantovadev-talk` for a moment of a talk,
-`mantovadev-events` for a reel about Mantova Dev or its events. Pass it as `--preset`
-on `burn` and `cover` when it is not the one the event was ingested with. A clip has
-one look in the post: burning it with another adds `clip_<id>.<other look>.mp4` next
-to it, and the last one burned is the one `join` uses. Each look also
-comes as `<look>-stack` (slide above, camera below): propose it when the slides carry
-the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/`.
+`mantovadev-talk-ifweb-notion` (black and white, with the copiaincolla and IFWeb logos)
+for the talks of #6 (2026-11-12), `mantovadev-events` for a reel about Mantova Dev or
+its events.
+Pass it as `--preset` on `burn` and `cover` when it is not the one the event was
+ingested with. A clip has one look in the post: burning it with another adds `Reel
+(<label>).mp4` next to it, and the last one burned is the one `join` uses. Each look
+also comes as `<look>-stack` (slide above, camera below): propose it when the slides
+carry the moment (code, numbers, a chart) and the talk has its PDF in
+`events/<event>/`.
 
 1. Cut and align:
 
@@ -126,98 +125,76 @@ the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/
    trims, deletes, drags edges into the extra seconds, and exports the timeline as
    `clip_<id>.edited.otio` in the same folder. From then on `burn` and `cover` use that
    export (the audio track decides the cut) instead of the tighten plan; delete it to
-   go back. After `choose` and `cut --force`, `burn` refuses an old export: rename it, run
-   `edit` again and redo the edits. A fixed word in the words file shows in the editor after `edit` runs again.
+   go back. After `choose` and `cut --force`, `burn` refuses an old export: rename it,
+   run `edit` again and redo the edits. A fixed word in the words file shows in the
+   editor after `edit` runs again.
 
-5. Burn, with the framing you decided (stored on the clip, so later burns and the
-   cover reuse it):
+5. Burn, with the framing you decided:
 
    ```
    clips/clips.py burn --event <event> --ids <id> --scene <scene> --show camera|screen
    clips/clips.py burn --event <event> --ids <id> --crop <W:H:X:Y>      # older recordings
    ```
 
-   `--fit fill|fit` overrides how the picture sits in the box. The background is random
-   but the same at every burn of the clip; `--background 2` (3, ...) draws another one
-   when the human asks.
+   Every burn option is stored on the clip, so later burns and the cover keep it, and
+   `none` clears it (`--slide none`). Times are in the final clip's seconds: burn after
+   `tighten`. `clips/clips.py burn --help` lists the options; when to propose them:
 
-   A slide in the middle: when the speaker talks about a slide that adds something to
-   what is heard (numbers, a chart, code) and it reads badly in the recording, propose
-   showing the PDF page for 4 to 5 s at that moment, one per clip. Find the page in
-   `events/<event>/*.pdf` (`pdftotext -f N -l N -layout <pdf> -` reads one page), then
-   `--slide <start>-<end>:<page>` in the final clip's seconds (stored; `--slide none`
-   removes it). It fades in and out in the picture box; captions and the rest stay
-   put. Skip it when the slide only repeats what is said, or for demos and Q&A.
+   - `--fit fill|fit` changes how the picture sits in the box; `--background 2` (3, ...)
+     draws another random background. Only when the human asks.
+   - `--slide <start>-<end>:<page>`: when the speaker talks about a slide that adds
+     something to what is heard (numbers, a chart, code) and it reads badly in the
+     recording, its PDF page for 4 to 5 s, one per clip, fading in and out in the
+     picture box. Find the page in `events/<event>/*.pdf` (`pdftotext -f N -l N
+     -layout <pdf> -` reads one page). Skip it when the slide only repeats what is
+     said, or for demos and Q&A.
+   - A `-stack` look: the slide box always takes the PDF. Give each page from where the
+     speaker moves to it until the next one; the first shows from the start. Follow
+     the slide the speaker really shows (a frame of the recording tells), and change it
+     only when another page makes what is said clearer, always forward (`burn` refuses
+     pages that go back). Only without a PDF does the box take the screen slot of the
+     scene (`--scene`). A single shot of speaker and projection (a room camera) is
+     never split in two: the camera box gets the speaker (`--crop`), the slide box the
+     PDF. These looks brighten a dark camera on their own: a projection behind the
+     speaker may burn out, the slide is above.
+   - `--follow on`: the shot follows a speaker who walks around, like an operator, and
+     prints its moves. The crop gives the shot's size: about the box's (898x720) with
+     room above the head. Check a few frames.
+   - `--zoom <start>-<end>:<W:H:X:Y>`: closer shots of the person speaking when the
+     camera shows several (a panel, a Q&A). Find who speaks from a few frames and check
+     each framing on a still: speaker centred, head not cut. By default the wide shot
+     for the first few seconds, one zoom from where a sentence starts until 3 to 5 s
+     before the end, then the wide shot again (the loop goes back to it). More zooms
+     only when the speaker changes or the human asks, never the same framing twice in
+     a row. Past about 2x it looks soft. `--zoom-move 1.2` pushes in and out instead
+     of a straight cut (shorter feels rushed). `:whole` at the end of a zoom shows a
+     camera that became a small inset as it is, as tall as the box, its blurred self
+     at the sides: pick its height so the speaker keeps their size, its end on the
+     frame where the layout changes.
+   - `--mute <start>-<end>`: someone else talking over an edge the cut cannot move.
+     The sound fades out and back in inside the stretch: start it right after the
+     speaker's last word (words file) and listen.
+   - `--tone <start>-<end>`: a stretch that sounds boomy (too close to the mic) or
+     muffled (turned away), when the human points at it. Find its edges first (the
+     level below 250 Hz every half second shows where a boom starts and stops): a
+     wider stretch dilutes the correction. It repairs the tone, not distortion in the
+     recording.
 
-   A `-stack` look has a slide box above the camera, and the slides always come from
-   the PDF: give its pages with `--slide`, each from where the speaker moves to it (in
-   the final clip's seconds) until the next one; the first shows from the start, so
-   the box is never empty. Follow the slide the speaker really shows (a frame of the
-   recording tells): if it stays on one slide, keep that one for the whole clip. A
-   change the recording does not have only when another page of the PDF makes what is
-   said clearer, and always forward, in the talk's order, never back to a page
-   already shown (`burn` refuses pages that go back).
-   Only without a PDF does the box take the screen slot of an OBS scene (`--scene`).
-   A recording of a single shot (a room camera that films speaker and projection) is
-   never split in two: the camera box gets the speaker (`--crop`), the slide box the
-   PDF. The stack looks brighten a dark camera on their own (the preset's
-   `exposure`, with a little contrast): a projection behind the speaker may burn out,
-   the slide is above. `--follow on` makes the camera shot follow the speaker like an
-   operator: still while they stay near the centre, one slow eased glide of 2.5 to 4.5 s
-   to centre them again when they walk off, half of it before they do (it prints the
-   moves). It moves across the scene's camera slot or, with `--crop`, the whole
-   recording; the crop gives the shot's size and height: about the box's size
-   (898x720, sharpest at 1:1) with room above the head. Check a few frames: the shot
-   cannot go past the edge of the recording.
-
-   Zooms on who speaks: when the camera fills the box with several people (a panel,
-   a Q&A), propose closer shots of the person speaking, to keep the clip lively:
-   `--zoom <start>-<end>:<W:H:X:Y>`, the part of the recording to show, in the final
-   clip's seconds (stored; `--zoom none` removes them). Find who speaks from a few
-   frames (who gestures, who the others look at) and check each framing on a still
-   before burning: the speaker centred, head not cut. By default, two framings: the
-   wide shot for the first few seconds, one zoom on the speaker from where a
-   sentence starts, held until 3 to 5 s before the end, then the wide shot again (the
-   loop goes back to it). More zooms only when the speaker changes or the human asks:
-   then vary the framings (close on the speaker, two people, wider); the same framing
-   may come back, never twice in a row. Burn after `tighten`: zoom times are the
-   final clip's. The preset's `zoom_move` (`--zoom-move` for one run) is 0, a
-   straight cut, the default; a smooth push in and out takes about 1.2 s (shorter
-   feels rushed). A zoom blows the picture up: past about 2x it looks soft.
-   When the recording's layout changes inside the clip and the camera becomes a
-   smaller inset for a while, `--zoom <start>-<end>:<W:H:X:Y>:whole` shows that part
-   as it is, as tall as the box, its blurred self at the sides: pick its height so the
-   speaker keeps the size they have in the rest of the clip, and its end on the frame
-   where the layout changes.
-
-   Someone else talking over the edges (the next question starting, a comment from
-   the room) when the cut cannot move: `--mute <start>-<end>` silences that stretch
-   of the final clip, with a short fade, and leaves the picture (stored; `--mute
-   none` removes it). Find the start from the last word in the words file and check
-   the levels or listen: the speaker's last word stays whole.
-
-   A stretch that sounds different from the rest (boomy: the speaker too close to the
-   mic; muffled: turned away), when the human points at it: `--tone <start>-<end>`
-   matches its tone to the rest of the clip, octave band by octave band, and prints
-   the corrections (stored; `--tone none` removes it). Find the edges first: the
-   level below 250 Hz every half second shows where the boom starts and stops, and a
-   stretch wider than the problem dilutes the correction. It repairs the tone, not
-   distortion already in the recording.
-
-6. Open the clip's `Reel.mp4` (or `Reel (<label>).mp4`) in `final/` and ask about text, caption timing and look. A wrong word
-   or one late caption: edit the words file (for a tightened clip, find the word by its
-   text; the player shows tightened times) and burn again. Repeat until approved.
+6. Open the clip's `Reel.mp4` (or `Reel (<label>).mp4`) in `final/` and ask about text,
+   caption timing and look. A wrong word or one late caption: edit the words file (for
+   a tightened clip, find the word by its text; the player shows tightened times) and
+   burn again. Repeat until approved.
 
 7. Propose the post text in the chat, as the preset's `conventions.md` says (no
    preset conventions: ask the human for language and tone). Only what the clip says,
    no hype, nothing dated. With no end card, the call to action (the full talk, the
-   next meetup) goes in the post text. Save it as `Descrizione post.txt` in the clip's folder in
-   `final/`, in the layout `conventions.md` gives (caption, hashtags), and update it
-   there after each change the human asks for.
+   next meetup) goes in the post text. Save it as `Descrizione post.txt` in the clip's
+   folder in `final/`, in the layout `conventions.md` gives (caption, hashtags), and
+   update it there after each change the human asks for.
 
 8. Cover. Propose a cover title with the post text: 1 to 3 short lines, the topic in a
-   few words, not the post's opening line verbatim (`cover` refuses a line too wide for the
-   label), and a subtitle only when it helps ("Parte 1"). Then pick a frame: the
+   few words, not the post's opening line verbatim (`cover` refuses a line too wide for
+   the label), and a subtitle only when it helps ("Parte 1"). Then pick a frame: the
    speaker still (no motion blur), facing the room. The frame goes in the layout's
    frame box (`layout.cover.frame`: the middle of the canvas, under the title, fading
    into the background at the top and bottom), brightened a little; the camera slot,
@@ -237,12 +214,13 @@ the moment (code, numbers, a chart) and the talk has its PDF in `events/<event>/
 
    Tile n of the sheet (from 0, row by row) is at n × 1.5 s. `--at` is in the final
    clip's time, as its player shows it. The blocks follow the clip's `--background`.
-   Open the clip's `Cover.png` in `final/` and iterate until approved. For a montage, draw it from
-   one of its pieces.
+   Open the clip's `Cover.png` in `final/` and iterate until approved. For a montage,
+   draw it from one of its pieces.
 
 9. Save the post outside the repo, in a folder of its own, as the preset's
-   `conventions.md` says: the video (`Reel.mp4`, or the montage), the cover
-   and the approved text. Ask where, and ask before replacing an existing folder.
+   `conventions.md` says: the video (`Reel.mp4` or `Reel (<label>).mp4`, or the
+   montage), the cover and the approved text. Ask where, and ask before replacing an
+   existing folder.
 
 10. Ask whether they want another clip; if so, back to `highlight-selection`.
 

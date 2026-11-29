@@ -82,7 +82,8 @@ You never compute timestamps: `clips.py` works from segment indices and quoted w
 
    `start_quote` / `end_quote` are the **exact text** of the first and last segment,
    copied from `render`: they are a checksum, and the edges are placed on their words.
-   `clips.py` adds `cut`, `chosen` and `crop`; never write those.
+   `clips.py` writes every other key (`cut`, `chosen`, the clip's burn options, `name`,
+   `final`; see `clips/schemas/highlights.schema.json`); never write or remove those.
 
    What stops the scroll. The viewer is someone who codes or works in tech, scrolling
    fast, who has never heard of Mantova Dev or the speaker. They give a clip about

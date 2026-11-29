@@ -6,7 +6,7 @@
   "logo": "logo.png",
   "style": {
     "background": "041917",
-    "font": "Aeonik Pro Bold",
+    "font": "Satoshi",
     "text": "FFFFFF",
     "accent": "03E0CF",
     "accent_text": "041917",
@@ -14,12 +14,11 @@
   },
   "layout": {
     "clip": {
-      "blocks": {"noise": "../../../stream/overlay/assets/noise.png",
-                 "spots": [2, 3], "peak": [4, 6], "radius": [0.55, 1.0]}
+      "blocks": {"on": true, "noise": "../../../stream/overlay/assets/noise.png",
+                 "peak": [4, 6], "radius": [0.55, 1.0]}
     },
     "cover": {
-      "blocks": {"noise": "../../../stream/overlay/assets/noise.png"}
-    },
-    "card": {"sub_font": "Aeonik Pro"}
+      "blocks": {"on": true, "noise": "../../../stream/overlay/assets/noise.png"}
+    }
   }
 }
