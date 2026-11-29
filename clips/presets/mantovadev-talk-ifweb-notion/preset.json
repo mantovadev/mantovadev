@@ -1,0 +1,30 @@
+{
+  "extends": "mantovadev",
+  "style": {
+    "background": "FFFFFF",
+    "text": "000000",
+    "accent": "000000",
+    "accent_text": "FFFFFF",
+    "title_text": "FFFFFF"
+  },
+  "layout": {
+    "clip": {
+      "images": [
+        {"file": "logo-talk.png", "w": 180, "x": 91, "y": 406, "anchor": "top"},
+        {"file": "logo-ifweb.png", "w": 175, "x": 310, "y": 394, "anchor": "top"},
+        {"file": "logos.png", "w": 651, "x": 214, "y": 1467, "anchor": "bottom"}
+      ],
+      "texts": [
+        {"text": "{event}.md", "font": "Aeonik Pro Medium", "size": 40, "colour": "000000",
+         "x": 989, "y": 412, "align": "right", "line_height": 1.3, "anchor": "top"}
+      ],
+      "blocks": {"on": true, "color": "000000", "grain": 1.2}
+    },
+    "cover": {
+      "images": [
+        {"file": "logos-plate.png", "w": 814, "x": 133, "y": 1473}
+      ],
+      "blocks": {"on": true, "color": "000000"}
+    }
+  }
+}

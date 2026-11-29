@@ -17,6 +17,9 @@
 # Logs
 *.log
 
+# Python bytecode
+__pycache__/
+
 # Environment / secrets (if added in future)
 .env
 .env.*
@@ -26,6 +29,8 @@
 # All run outputs and models: never committed.
 clips/work/
 clips/models/
+# Proprietary fonts (static instances made locally), never committed.
+clips/fonts/
 
 # Git worktrees
 .worktrees/

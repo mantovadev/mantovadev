@@ -2,7 +2,8 @@
 
 Turns the local recording of a talk into short vertical clips (1080x1920, 15 to 60 s)
 with word-by-word captions, ready for YouTube Shorts, Instagram Reels and TikTok.
-Clips from several events can also be joined into one montage with an end card.
+Reels play in a loop, so there is no end card: a single clip is delivered as it comes
+out of `burn`, and clips from several events can be joined into one montage.
 
 ## How it works
 
@@ -20,11 +21,24 @@ To start, tell the agent something like: "make clips from `/path/to/recording.mp
 for event <YYYY-MM-DD>, follow `clips/README.md`". Every command but `join` takes
 `--event <YYYY-MM-DD>`; `clips/clips.py <command> --help` lists the options.
 
-The look (fonts, colours, logo, footer text) and the language come from a preset,
-`clips/presets/<name>/`: a `preset.json` with what differs from the built-in default
-(listed in `PRESET` in `clips.py`), the files it names, and an optional
-`conventions.md` for the agent (post text, delivery). `ingest --preset <name>` records
-it for the event. Without one, clips are in English with a plain look.
+The look (fonts, colours, logos, the animated background), the layout (where logos,
+texts, picture, captions and cover labels sit, in pixels on the 1080x1920 canvas, as
+in the design) and the language come from a preset, `clips/presets/<name>/`: a
+`preset.json` with what differs from the built-in default (listed in `PRESET` in
+`clips.py`, `style` and `layout` key by key), the files it names, and an optional
+`conventions.md` for the agent (post text, delivery). A preset can start from another
+with `"extends"`. A graphic variant is another preset folder; no code changes.
+`ingest --preset <name>` records it for the event, and `--preset` on `burn`, `cover`
+or `join` overrides it for that run. Without one, clips are in English with a plain
+look.
+
+Mantova Dev has a base, `mantovadev` (language, glossary, post conventions), and two
+looks from the design in Figma: `mantovadev-talk` for clips of a talk and
+`mantovadev-events` for reels about Mantova Dev and its events. The animated background
+is the one of the stream overlays (`stream/overlay/background.js`) ported to the
+vertical canvas, with a random density for each clip, and `--scene` reads the OBS
+layouts in `stream/overlay/layouts.js`: the clips pipeline reads `stream/`, never
+writes it.
 
 Clips are made one at a time: steps 3 and 4 run once per clip, and after each clip you
 decide whether to make another. The agent proposes, opens a preview for you, you
@@ -46,25 +60,33 @@ follows it. The produce-clip skill has the details.
 Ask before installing or downloading anything.
 
 ```
-brew install ffmpeg-full whisper-cpp
+brew install ffmpeg-full whisper-cpp poppler
 ```
 
 - `ffmpeg-full`, not plain `ffmpeg`: the captions need `libass`.
+- `poppler` (`pdftoppm`): only to show slides from the talk's PDF (`burn --slide`).
+- On Windows: `winget install Gyan.FFmpeg oschwartz10612.Poppler`, and `whisper-cli`
+  from the whisper.cpp releases on GitHub (the CUDA build with an NVIDIA card).
 - Python 3.9 or later, standard library only.
 - Whisper models, downloaded by hand into `clips/models/` (gitignored):
   `ggml-large-v3-turbo.bin` (about 1.5 GB) from
   https://huggingface.co/ggerganov/whisper.cpp and `ggml-silero-v5.1.2.bin` from
   https://huggingface.co/ggml-org/whisper-vad.
-- The fonts the preset names, installed on the machine. Without them captions fall
-  back to a default font.
+- The fonts the preset names, installed on the machine as separate weights. `burn`
+  and `cover` measure the words from the font files and stop if a font is missing. A
+  font installed only as a variable font (one file for all weights, as Aeonik Pro on
+  some Windows machines) does not work with libass: put static copies of its weights
+  in `clips/fonts/` (gitignored), which is searched first and passed to ffmpeg.
 
 ## Where things live
 
 - `clips/clips.py`, `clips/skills/`, `clips/schemas/`, `clips/presets/`: the process.
   This is all that is committed.
-- `clips/work/<event>/`: everything a run produces. Gitignored and disposable. The
-  finished clips are `clips/work/<event>/final/clip_<id>.final.mp4`; a montage is
-  `clips/work/<slug>/<slug>.mp4`.
+- `clips/work/<event>/`: everything a run produces. Gitignored and disposable.
+  `edit/` has the working files; `final/` only what gets posted, one folder per clip,
+  `<NN> - <name>/`, with `Reel.mp4`, `Cover.png` (`Reel (Stack).mp4` and so on for
+  other looks) and `Descrizione post.txt`, ready to post as they are.
+  A montage is `clips/work/<slug>/<slug>.mp4`.
 - `clips/models/`: Whisper models. Gitignored.
 - `events/`: never written by the pipeline.
 - Delivery: each approved post goes outside the repo in its own folder, as the

@@ -32,22 +32,29 @@ You never compute timestamps: `clips.py` works from segment indices and quoted w
    Skip the organisational intro, Q&A whose question is inaudible, and closing
    logistics, unless the human asks for exactly those (e.g. a "chi siamo" montage).
 
-2. Give the human the **long list**, in the chat only: every moment that could work,
-   in talk order, up to about 12 for a one hour talk (fewer if the talk has fewer: do
-   not pad). Cover the whole talk. Look for a contiguous span that works in under
+2. Give the human the **long list**, in the chat only: every moment that could stop
+   someone scrolling (see "What stops the scroll" below), in talk order, up to about
+   12 for a one hour talk. Fewer is fine, and so is none: say a stretch has nothing
+   strong rather than padding the list with pleasant but forgettable moments. Cover
+   the whole talk. Look for a contiguous span that works in under
    60 s, and for a longer span (up to 120 s) whose hook and payoff are kept apart by
    something droppable (a tangent, a stretch that needs the screen, a repetition).
    Start with one table:
 
-   | # | When | Moment | Raw | After drops | Drops | Score | Best uncut |
-   |---|------|--------|-----|-------------|-------|-------|------------|
+   | # | When | Hook (first words) | Takeaway | Raw | After drops | Stop | Value | Alone | Score |
+   |---|------|--------------------|----------|-----|-------------|------|-------|-------|-------|
 
-   `Raw` is the span's length, `After drops` its length once the drops are out,
-   `Score` (0-100) your confidence it works on its own, `Best uncut` the score of the
-   best contiguous span of 60 s or less in the same moment. Lengths are rough, to
-   the nearest 5 s, read off the stamps. Star the ones you would pick (about 5). Below
-   the table, per moment: one or two sentences, a short key quote, what you would drop,
-   caveats (needs the slides, garbled transcript, depends on earlier context). Then
+   `Hook` is the sentence the clip opens on, as said; `Takeaway` what a viewer who
+   never heard of the talk knows or feels after it, in one line (if you cannot write
+   one, it is not a candidate). `Raw` is the span's length, `After drops` its length
+   once the drops are out, rough, to the nearest 5 s. Score each moment out of 100:
+   `Stop` (0-40) how likely the first 3 s stop a thumb, `Value` (0-40) how much the
+   takeaway is worth to someone outside the room, `Alone` (0-20) how well it works with
+   no context and no slides; `Score` is their sum. Star the ones you would pick (about
+   5), only from 70 up, and none with `Stop` under 25: a clip that does not stop the
+   scroll is not seen, however good its second half. Below the table, per moment: one
+   or two sentences, what you would drop, caveats (needs the slides, garbled
+   transcript, depends on earlier context). Then
    ask which moment to work on and whether they remember others: they were in the
    room, and their picks outrank yours. If they describe a moment loosely, find it,
    quote it back and have them confirm it.
@@ -77,12 +84,34 @@ You never compute timestamps: `clips.py` works from segment indices and quoted w
    copied from `render`: they are a checksum, and the edges are placed on their words.
    `clips.py` adds `cut`, `chosen` and `crop`; never write those.
 
-   What makes a good candidate, in rough priority order:
+   What stops the scroll. The viewer is someone who codes or works in tech, scrolling
+   fast, who has never heard of Mantova Dev or the speaker. They give a clip about
+   2 seconds. What holds them, strongest first:
+   - A counterintuitive claim or result, ideally with a number ("più Watt, meno
+     Joule", "metà energia con un'opzione").
+   - A myth busted or a common mistake named ("tutti fanno X, ed è sbagliato perché").
+   - A practical trick they can use today: a command, a setting, a habit.
+   - A clear, strong opinion on something people argue about.
+   - A problem everyone has, then the way out.
+   - A short, sharp explanation of something people use without understanding it.
+   - A vivid result: a demo working, a before and after.
+   What does not, however nice in the room: the speaker's own build or project steps
+   told as a story ("poi ho fatto, poi ho rifatto") when the choice teaches nothing
+   general; jokes that need the room; introductions, thanks, logistics; a list of
+   features. A personal story earns a place only when it ends on a lesson others can
+   take home, and then the clip opens on the lesson or on the surprise, not on the
+   story's beginning.
+
+   The first sentence is the hook. Start where the strongest line is, even if the
+   speaker built up to it: cut the setup, never the payoff. If the strong line comes
+   only at the end, the moment is weaker; look for a version that opens on a question
+   or a claim the rest answers. Read the first words aloud and ask: would I stop?
+
+   Then, in rough priority order:
    - Self-contained: makes sense with zero prior context. The first segment must work
      for someone who heard nothing before it: no dangling pronoun, no tail of the
      previous thought, no connective pointing back ("Infatti", "Però", "Quindi")
      unless it opens a complete rhetorical question.
-   - Has a hook: a surprising claim, a concrete number, a short story.
    - Works without the slides where possible.
    - Ending: read the two or three segments after `end_seg`; if the punchline is
      there, include it. When a span runs long, cut setup, not payoff.
@@ -93,7 +122,9 @@ You never compute timestamps: `clips.py` works from segment indices and quoted w
      or next-event dates, no claims that are not true today ("non c'era niente di
      simile": other groups exist). A clip lives for months.
    - A recorded sign-off rarely works as an ending (it trails into logistics): end on
-     a complete sentence and let the montage end card close.
+     a complete sentence. The reel plays in a loop with no end card, so the last
+     sentence leads straight back into the first; the invitation to the next meetup
+     belongs in the post text.
 
 4. Run:
 

@@ -1,0 +1,17 @@
+{
+  "label": "Stack",
+  "extends": "mantovadev-talk-ifweb-notion",
+  "layout": {
+    "clip": {
+      "video": [91, 980, 898, 720],
+      "exposure": {"target": 0.38, "max": 1.8, "contrast": 1.15},
+      "screen": {"box": [91, 318, 898, 505], "colour": "FFFFFF"},
+      "frame": {"width": 30, "colour": "FFFFFF"},
+      "images": [
+        {"file": "../mantovadev-talk-ifweb-notion/logos.png", "w": 651, "x": 214, "y": 214}
+      ],
+      "texts": [],
+      "captions": {"y": 871}
+    }
+  }
+}

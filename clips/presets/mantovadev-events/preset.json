@@ -1,0 +1,22 @@
+{
+  "label": "Events",
+  "extends": "mantovadev",
+  "layout": {
+    "clip": {
+      "images": [
+        {"file": "logo-events.png", "w": 244, "x": 540, "y": 406, "align": "center", "anchor": "top"},
+        {"file": "brand-icon.png", "w": 75, "x": 362, "y": 1467, "anchor": "bottom"},
+        {"file": "wordmark.png", "w": 262, "x": 456, "y": 1475, "anchor": "bottom"}
+      ],
+      "blocks": {"on": true, "color": "2EC5B8", "grain": 3.9}
+    },
+    "cover": {
+      "images": [
+        {"file": "brand-icon.png", "w": 75, "x": 132, "y": 1513},
+        {"file": "wordmark.png", "w": 262, "x": 225, "y": 1521},
+        {"file": "logo-events.png", "w": 244, "x": 704, "y": 1505}
+      ],
+      "blocks": {"on": true, "color": "03E0CF"}
+    }
+  }
+}
