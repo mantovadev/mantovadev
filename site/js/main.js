@@ -44,7 +44,7 @@ const stripes = (selector, { map, phone, scale, phoneScale, color, avoid, intro 
 stripes(".hero", {
   map: ["00000000123577", "10000000013466", "32100000002455", "43210000012345", "32100000001234", "10000000000123"],
   // on phones, the gap between the text and the cards (see .hero in style.css)
-  phone: ["00000000000000", "00000000000000", "44455555555555", "44455555555555", "00000000000000", "00000000000000"],
+  phone: ["00000000000000", "00000000000000", "66660000000777", "66660000000777", "00000000000000", "00000000000000"],
   scale: 0.8333, // the hero at 1440 x 900 shows 1728 x 1080 canvas px
   phoneScale: 0.5, // smaller cells on phones, so whole stripes fit in the gap between the text and the cards
   color: "#03e0cf",
