@@ -29,7 +29,7 @@ const stripes = (selector, { map, phone, scale, phoneScale, color, avoid, intro 
   if (!canvas) return;
   window.playBackground(canvas, {
     map: phone && innerWidth <= 720 ? phone : map,
-    scale: phone && innerWidth <= 720 && phoneScale ? phoneScale : scale,
+    scale: innerWidth <= 720 && phoneScale ? phoneScale : scale,
     colors: [[0, "transparent", color]],
     grain: GRAIN,
     // the calm motion of the overlays' video scenes, so it doesn't pull the eye from the text
@@ -46,7 +46,7 @@ stripes(".hero", {
   // on phones, the gap between the text and the cards (see .hero in style.css)
   phone: ["00000000000000", "00000000000000", "66666664200000", "00000002466770", "00000000000000", "00000000000000"],
   scale: 0.8333, // the hero at 1440 x 900 shows 1728 x 1080 canvas px
-  phoneScale: 0.5, // smaller cells on phones, so whole stripes fit in the gap between the text and the cards
+  phoneScale: 0.65, // smaller cells on phones, so whole stripes fit in the gap between the text and the cards
   color: "#03e0cf",
   avoid: ".nav-inner > *, .hero h1, .hero .about, .hero .socials, .hero .card, .event",
   // they grow in once the hero text and cards are in (see the fade-ins below)
@@ -58,6 +58,7 @@ const band = () =>
   stripes("#proponi .band-inner", {
     map: ["00000000234577", "00000000012456", "00000000001234", "00000000000012", "10000000001234", "32100000123456"],
     scale: 0.75, // the band at 1440 px wide shows 1920 canvas px
+    phoneScale: 0.65, // the same cells as the hero on phones, so the stripes are as thick in both
     color: "#e00384",
     avoid: "#proponi .talk-head > *, #proponi .talk-body, #proponi .btn-mail",
     intro: { delay: 0.6, duration: 1.5 },
@@ -275,6 +276,61 @@ if (letters.length) {
     letters.forEach((letter) => swap(letter, false));
     refresh();
   });
+}
+
+// The photos on phones (a swipeable row, see .photos in style.css): they move on by one every few seconds while on screen,
+// and stop for a while once the visitor touches them
+const photos = document.querySelector(".photos");
+if (photos && !calm) {
+  const phone = matchMedia("(max-width: 720px)");
+  let visible = false;
+  let resume = 0;
+  // our own ease-in-out glide instead of the browser's quick smooth scroll, which fights the snapping and steps; the
+  // snapping is off while it runs
+  let glideFrame = 0;
+  const stopGlide = () => { cancelAnimationFrame(glideFrame); photos.classList.remove("moving"); };
+  const glide = (to, ms) => {
+    stopGlide();
+    photos.classList.add("moving");
+    const from = photos.scrollLeft;
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / ms);
+      photos.scrollLeft = from + (to - from) * (p < 0.5 ? 4 * p * p * p : 1 - ((-2 * p + 2) ** 3) / 2);
+      if (p < 1) glideFrame = requestAnimationFrame(tick);
+      else photos.classList.remove("moving");
+    };
+    glideFrame = requestAnimationFrame(tick);
+  };
+  const next = () => {
+    if (!phone.matches || !visible || Date.now() < resume) return;
+    const step = photos.children[1].offsetLeft - photos.children[0].offsetLeft; // one photo and its gap
+    const end = photos.scrollWidth - photos.clientWidth - 2;
+    const left = photos.scrollLeft >= end ? 0 : (Math.round(photos.scrollLeft / step) + 1) * step;
+    glide(left, 1000);
+  };
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { threshold: 0.5 }).observe(photos);
+  setInterval(next, 3200);
+  // a mouse can drag the row like a finger swipes it; on release it settles on the nearest photo
+  let grab = null;
+  photos.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || !phone.matches) return;
+    grab = { x: event.clientX, left: photos.scrollLeft };
+    photos.classList.add("dragging");
+    photos.setPointerCapture(event.pointerId);
+  });
+  photos.addEventListener("pointermove", (event) => { if (grab) photos.scrollLeft = grab.left - (event.clientX - grab.x); });
+  const drop = () => {
+    if (!grab) return;
+    grab = null;
+    photos.classList.remove("dragging");
+    const step = photos.children[1].offsetLeft - photos.children[0].offsetLeft;
+    glide(Math.round(photos.scrollLeft / step) * step, 600);
+  };
+  photos.addEventListener("pointerup", drop);
+  photos.addEventListener("pointercancel", drop);
+  photos.addEventListener("dragstart", (event) => event.preventDefault());
+  for (const type of ["touchstart", "pointerdown", "wheel"]) photos.addEventListener(type, () => { resume = Date.now() + 7000; stopGlide(); }, { passive: true });
 }
 
 // Footer year

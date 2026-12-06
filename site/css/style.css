@@ -243,7 +243,12 @@ body {
   .event { flex: none; width: 100%; }
   .section .grid { row-gap: 32px; }
   .statement, .talk-head h2 { font-size: 1.5rem; }
-  .photos { gap: 8px; }
+  /* the photos become a swipeable row (js/main.js also moves it on its own): one photo and a half, bleeding to the screen edge */
+  .photos { display: flex; gap: 20px; cursor: grab; margin-inline: calc(-1 * var(--edge)); padding-inline: var(--edge); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge); scrollbar-width: none; }
+  .photos::-webkit-scrollbar { display: none; }
+  .photos.dragging { cursor: grabbing; }
+  .photos.dragging, .photos.moving { scroll-snap-type: none; }
+  .photos img { flex: 0 0 calc((100vw - var(--edge) - 20px) / 1.5); width: auto; min-width: 0; scroll-snap-align: start; user-select: none; -webkit-user-drag: none; }
   .cards { grid-template-columns: 1fr; }
   .card-feature { gap: 32px; }
   /* room above the title for the band's stripes */
