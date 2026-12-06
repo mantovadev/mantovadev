@@ -23,13 +23,13 @@ const PAGE_GRAIN = 2.8;
 // Each digit of a map is how thick the stripes get there, in tenths, over 14 x 6 blocks stretched across the section.
 // minRun leaves out slivers narrower than three cells, and the engine never draws a stripe cut at the top or bottom.
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// phones get their own map (phone), drawn for the room the layout leaves them there
-const stripes = (selector, { map, phone, scale, color, avoid, intro }) => {
+// phones get their own map and cell size (phone, phoneScale), drawn for the room the layout leaves them there
+const stripes = (selector, { map, phone, scale, phoneScale, color, avoid, intro }) => {
   const canvas = document.querySelector(`${selector} .stripes canvas`);
   if (!canvas) return;
   window.playBackground(canvas, {
     map: phone && innerWidth <= 720 ? phone : map,
-    scale,
+    scale: phone && innerWidth <= 720 && phoneScale ? phoneScale : scale,
     colors: [[0, "transparent", color]],
     grain: GRAIN,
     // the calm motion of the overlays' video scenes, so it doesn't pull the eye from the text
@@ -46,6 +46,7 @@ stripes(".hero", {
   // on phones, the gap between the text and the cards (see .hero in style.css)
   phone: ["00000000000000", "00000000000000", "66677777777777", "66677777777777", "00000000000000", "00000000000000"],
   scale: 0.8333, // the hero at 1440 x 900 shows 1728 x 1080 canvas px
+  phoneScale: 0.5, // smaller cells on phones, so whole stripes fit in the gap between the text and the cards
   color: "#03e0cf",
   avoid: ".nav-inner > *, .hero h1, .hero .about, .hero .socials, .hero .card, .event",
   // they grow in once the hero text and cards are in (see the fade-ins below)
