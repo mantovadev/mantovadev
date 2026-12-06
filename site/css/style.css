@@ -1,0 +1,265 @@
+/* mantova.dev v1.5. Values from the "Mantova Dev - Sito web" design file: grid of 12 columns, 56px margins, 20px gutters */
+:root {
+  --teal: #03e0cf;
+  --teal-dark: #041917;
+  --magenta: #e00384;
+  --magenta-dark: #190410;
+  --glow: #04312d;
+  --footer: #00332c;
+  --ink: #fff9fa;
+  --margin: 56px;
+  --gutter: 20px;
+  --section: 224px;
+  /* the side padding of every band: the margin, plus whatever keeps the content within 1700px on wide screens.
+     Backgrounds and stripes still run to the window edges */
+  --edge: max(var(--margin), calc((100vw - 1700px) / 2 + var(--margin)));
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* the in-page links (navbar, footer) glide to their section, unless the visitor asked for less motion */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+ul { list-style: none; }
+a { color: inherit; text-decoration: none; transition: color .25s ease, background-color .25s ease, text-decoration-color .25s ease; }
+img, svg { display: block; }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+body {
+  /* --grain is the specks tile made by js/main.js; the glow sits behind the hero */
+  background:
+    var(--grain, none) 0 0 / 256px 256px,
+    radial-gradient(60% 50% at 50% 45%, var(--glow), var(--teal-dark)) top / 100% max(100svh, 900px) no-repeat,
+    var(--teal-dark);
+  color: var(--ink);
+  font: 500 1.125rem/1.6 Satoshi, system-ui, sans-serif;
+  overflow-x: hidden;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+}
+
+/* section labels end in the .md letters, in the label's color */
+.label { display: flex; align-items: center; gap: 1px; color: var(--teal); font-size: 1rem; line-height: 1; }
+.label svg { width: 24px; height: 12px; margin-top: 2px; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; font-weight: 500; line-height: 1; }
+.btn-talk { --base: var(--magenta); --text: var(--ink); --fill: var(--ink); --fill-text: var(--magenta); }
+/* buttons: on hover a stripe of the other color runs in from the left, with the stripes' easing (a quick start, a long
+   settle), and the text swaps color as it passes. Each button sets --base, --text and the stripe's --fill, --fill-text */
+.btn, .event-btn, .archive-btn {
+  background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0% 100% no-repeat, var(--base);
+  color: var(--text);
+  transition: background-size .5s cubic-bezier(.198, 0, .298, 1), color .2s ease .1s;
+}
+.btn:hover, .event-btn:hover, .archive-btn:hover { background-size: 100% 100%, auto; color: var(--fill-text); }
+
+/* teal cards with links (hero, footer) */
+.card { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; padding: 18px 18px 14px; }
+.card-title { font-weight: 700; line-height: 1; letter-spacing: -.5px; }
+.card-community { background: var(--teal); color: var(--teal-dark); }
+.community-links { display: flex; flex-wrap: wrap; column-gap: var(--gutter); }
+.community-links a { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+.community-links a:hover { color: var(--ink); }
+.community-links svg { width: 21px; height: 21px; }
+.socials { display: flex; align-items: center; gap: 20px; }
+.socials svg { width: 20px; height: 20px; }
+.socials a:hover { color: var(--teal); }
+
+/* navbar, over the hero */
+/* fixed at the top: clear over the hero, on a dark ground once the page scrolls; it slides away while scrolling down
+   and comes back on the way up (js/main.js sets .scrolled and .away) */
+.nav, .reveal .nav[data-reveal] { transition: opacity 1s ease var(--delay, 0s), translate 1s ease var(--delay, 0s), transform .4s ease, background-color .3s ease; }
+.nav { position: fixed; inset: 0 0 auto; z-index: 10; padding: 24px var(--edge); }
+.nav.scrolled { background-color: color-mix(in srgb, var(--teal-dark) 92%, transparent); backdrop-filter: blur(8px); }
+.nav.away { transform: translateY(-100%); }
+.nav-inner { display: flex; justify-content: space-between; align-items: center; gap: var(--gutter); }
+.nav-logo img { width: 205px; height: auto; }
+.nav-links { display: flex; align-items: center; gap: 20px; line-height: 1; }
+.nav-links a:not(.btn):hover { color: var(--teal); }
+
+/* hero: text at the top, community and event cards at the bottom, stripes behind */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  /* the screen's height, within the range the design was drawn for */
+  min-height: clamp(720px, 100svh, 1080px);
+  padding: 160px var(--edge) 64px;
+  overflow: clip;
+}
+.hero > :not(.stripes) { position: relative; z-index: 1; }
+/* animated stripes behind a section: the canvas fills it and the engine sizes its grid to it (js/main.js) */
+.stripes { position: absolute; inset: 0; pointer-events: none; }
+.stripes canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-text { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; }
+.hero h1 { max-width: 736px; font-size: 2.5rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; text-wrap: balance; }
+.hero .about { margin-top: -20px; }
+.hero-row { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--gutter); }
+.events { display: flex; align-items: stretch; gap: var(--gutter); }
+
+/* event cards: the theme from the event's README front matter picks the colors */
+.event {
+  --bg: var(--magenta-dark); --fg: var(--ink); --accent: var(--magenta); --on-accent: var(--ink);
+  display: flex; flex-direction: column; width: 317px; background: var(--bg); color: var(--fg);
+}
+.event[data-theme="events"] { --bg: var(--teal-dark); --accent: var(--teal); --on-accent: var(--teal-dark); }
+.event[data-theme="mono"] { --bg: #fff; --fg: #000; --accent: #000; --on-accent: #fff; }
+.event-info { display: flex; flex-direction: column; flex: 1; padding: 16px; line-height: 1; letter-spacing: -.5px; }
+.event-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.event-logos { display: flex; align-items: center; gap: 12px; }
+.event-logos img { width: auto; height: 24px; }
+.event-logos img + img { height: 32px; margin-block: -4px; }
+.event-badge { padding: 7px 8px; background: var(--ink); color: var(--accent); font-size: 12px; letter-spacing: 0; }
+.event[data-theme="events"] .event-badge { color: var(--teal-dark); }
+.event[data-theme="mono"] .event-badge { background: #000; color: #fff; }
+.event-yt { display: flex; align-items: center; gap: 4px; font-size: 12px; letter-spacing: 0; }
+.event-yt svg { width: 14px; height: 14px; }
+.event-title { font-size: 1.25rem; font-weight: 700; text-transform: uppercase; text-wrap: balance; }
+.event-sub { width: 80%; margin-top: 4px; font-size: 1rem; font-weight: 400; }
+.event-speakers { margin-top: auto; padding-top: 24px; font-size: .875rem; font-weight: 400; }
+.event-btn { --base: var(--accent); --text: var(--on-accent); --fill: var(--on-accent); --fill-text: var(--accent); display: flex; justify-content: space-between; align-items: center; padding: 16px; line-height: 1; }
+.event-btn svg { width: 20px; height: 20px; transition: translate .25s ease; }
+/* hover swaps the button's colors and nudges the arrow */
+.event-btn:hover svg { translate: 4px 0; }
+.event[data-past] .event-btn { --base: var(--bg); --text: var(--fg); --fill: var(--fg); --fill-text: var(--bg); border-top: 1px solid var(--accent); }
+
+/* sections */
+.section { padding: var(--section) var(--edge) 0; }
+.section .grid { row-gap: 64px; }
+.statement { font-size: 2rem; font-weight: 500; line-height: 1.3; text-wrap: pretty; }
+.chi-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.photos { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gutter); }
+.photos img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.cosa-label { grid-column: span 3; align-self: start; }
+.cosa-text { grid-column: 5 / -1; display: flex; flex-direction: column; gap: 20px; }
+.cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gutter); }
+.card-feature { display: flex; flex-direction: column; gap: 48px; padding: 24px; background: var(--teal); color: var(--teal-dark); }
+.card-feature h3 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
+.card-feature p { line-height: 1.4; }
+
+/* talk.md band: the magenta sub-brand, full width, with its own stripes */
+#proponi { padding-inline: 0; }
+/* at least three quarters of the screen tall, the text centred in it, so the stripes always have room above and below */
+.band-inner { position: relative; overflow: clip; display: flex; flex-direction: column; justify-content: center; min-height: 75svh; padding: 144px var(--edge); background: var(--magenta-dark); border-block: 1px solid var(--magenta); }
+.band-inner > .grid { position: relative; z-index: 1; }
+.talk { grid-column: 2 / span 10; display: flex; flex-direction: column; align-items: flex-start; gap: 40px; }
+.talk .label { color: var(--magenta); }
+.talk-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--gutter); width: 100%; }
+.talk-head h2 { margin-top: 16px; font-size: 2rem; line-height: 1; text-transform: uppercase; }
+.talk-logo { width: 90px; height: auto; }
+.talk-body { display: flex; flex-direction: column; gap: 16px; max-width: 800px; }
+.btn-mail { margin-top: 24px; font-size: 1.25rem; }
+.btn-mail svg { width: 24px; height: 24px; }
+
+/* archive: one row per recorded meetup, colored by its theme like the event cards */
+.archive-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.archive-list { grid-column: 1 / -1; display: flex; flex-direction: column; }
+.archive-row {
+  --bg: var(--magenta-dark); --fg: var(--ink); --accent: var(--magenta); --on-accent: var(--ink);
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; column-gap: var(--gutter);
+  padding: 20px; background: var(--bg); color: var(--fg); border-top: 2px solid var(--accent); line-height: 1; letter-spacing: -.5px;
+}
+.archive-row[data-theme="events"] { --bg: var(--teal-dark); --accent: var(--teal); --on-accent: var(--teal-dark); }
+.archive-row[data-theme="mono"] { --bg: #fff; --fg: #000; --accent: #000; --on-accent: #fff; }
+.archive-date { grid-column: span 2; font-size: .875rem; font-weight: 400; }
+.archive-title { grid-column: span 4; }
+.archive-title h3 { font-size: 1.25rem; text-transform: uppercase; text-wrap: balance; }
+.archive-title p { width: 80%; margin-top: 4px; font-size: 1rem; font-weight: 400; }
+.archive-speakers { grid-column: span 2; font-size: .875rem; font-weight: 400; line-height: 1.3; }
+.archive-logos { grid-column: span 2; display: flex; align-items: center; gap: 8px; }
+.archive-logos img { width: auto; height: 28px; }
+.archive-logos img + img { height: 40px; margin-block: -6px; }
+.archive-btn { --base: var(--accent); --text: var(--on-accent); --fill: var(--on-accent); --fill-text: var(--accent); grid-column: span 2; justify-self: end; padding: 12px 16px; font-size: .875rem; }
+/* the partner (mono) rows: an outlined button, filled black by the stripe */
+.archive-row[data-theme="mono"] .archive-btn { --base: transparent; --text: #000; --fill: #000; --fill-text: #fff; padding: 11px 15px; border: 1px solid #000; }
+
+/* footer */
+.footer { padding-top: var(--section); }
+.footer-inner { display: flex; flex-direction: column; gap: 64px; padding: 48px var(--edge); background: linear-gradient(transparent, var(--footer)); }
+.footer-top { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: 32px; align-items: start; }
+.footer-links { grid-column: span 6; display: flex; flex-wrap: wrap; gap: 12px 20px; font-weight: 700; line-height: 1; text-transform: uppercase; }
+.footer-links a:hover { color: var(--teal); }
+.footer .card-social { grid-column: 8 / span 2; padding: 0; }
+.footer .card-community { grid-column: 10 / -1; gap: 18px; }
+.footer .community-links { flex-direction: column; row-gap: 8px; }
+.footer-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--gutter); flex-wrap: wrap; font-size: 1rem; font-weight: 400; line-height: 1; }
+.credits { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
+/* the logo is a mask, so it takes the link color and turns teal on hover */
+.credits-logo { width: 163px; height: 12px; background: currentColor; -webkit-mask: url(../assets/giovanni-serretiello.svg) center / contain no-repeat; mask: url(../assets/giovanni-serretiello.svg) center / contain no-repeat; }
+.credits-logo:hover { color: var(--teal); }
+/* the wordmark is inline SVG so each letter can swap on its own: js/main.js fades the plain and the pixel shape into each
+   other through a blur and hard-edge filter, so it reads as one shape melting into the other, and drives the whole swap
+   (opacity and filter) itself so that both ends are exactly the crisp artwork */
+.footer-logo { display: block; width: 100%; height: auto; }
+.footer-logo .pix { opacity: 0; }
+
+/* tablets */
+@media (max-width: 1100px) {
+  /* the in-page links no longer fit next to the logo: only the button stays */
+  .nav-links li:not(:last-child) { display: none; }
+  .chi-text { grid-column: 1 / -1; }
+  .cosa-label { grid-column: 1 / -1; }
+  .cosa-text { grid-column: 1 / -1; }
+  .talk, .archive-text { grid-column: 1 / -1; }
+  .photos { grid-template-columns: repeat(3, 1fr); }
+  /* stacked: the event cards first, the community card full width below them */
+  .hero-row { flex-direction: column; align-items: stretch; }
+  .hero-row > .card { order: 2; }
+  /* the two event cards share the full width of the hero */
+  .events { width: 100%; }
+  .event { flex: 1; width: auto; }
+  .footer-links { grid-column: 1 / -1; }
+  .footer .card-social { grid-column: 1 / span 6; }
+  .footer .card-community { grid-column: 7 / -1; }
+}
+
+/* archive rows stack on narrow screens: date top left and smaller logos top right, then title, speakers and button */
+@media (max-width: 900px) {
+  .archive-row { grid-template-columns: 1fr auto; align-items: start; row-gap: 12px; }
+  .archive-date { grid-column: 1; grid-row: 1; }
+  .archive-logos { grid-column: 2; grid-row: 1; justify-self: end; }
+  .archive-logos img { height: 22px; }
+  .archive-logos img + img { height: 32px; margin-block: -5px; }
+  .archive-title { grid-column: 1 / -1; grid-row: 2; margin-top: 16px; }
+  .archive-speakers { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; }
+  .archive-btn { grid-column: 1 / -1; grid-row: 4; justify-self: start; margin-top: 12px; }
+}
+
+/* phones */
+@media (max-width: 720px) {
+  :root { --margin: 16px; --section: 120px; }
+  .nav { padding: 16px var(--edge); }
+  .nav-logo img { width: 176px; }
+  .nav .btn-talk { padding: 10px 14px; font-size: .9375rem; }
+  /* the gap between the text and the cards leaves room for three or four whole stripes */
+  .hero { gap: 208px; padding-top: 120px; padding-bottom: 32px; }
+  .hero h1 { font-size: 2rem; }
+  .hero .about { margin-top: -24px; font-size: 1rem; }
+  .hero-row, .events { width: 100%; }
+  .events { flex-direction: column; align-items: stretch; }
+  /* the next meetup matters more, so it comes first */
+  .event[data-past] { order: 1; }
+  .event { flex: none; width: 100%; }
+  .section .grid { row-gap: 32px; }
+  .statement, .talk-head h2 { font-size: 1.5rem; }
+  .photos { gap: 8px; }
+  .cards { grid-template-columns: 1fr; }
+  .card-feature { gap: 32px; }
+  /* room above the title for the band's stripes */
+  .band-inner { padding-block: 96px; }
+  .talk { gap: 32px; }
+  .btn-mail { margin-top: 8px; font-size: 1rem; }
+  /* button labels a step below the titles they sit under */
+  .event-btn { font-size: 1rem; }
+  .archive-btn { font-size: .8125rem; }
+  .btn-mail svg { width: 20px; height: 20px; }
+  .talk-logo { width: 72px; }
+  .footer .card-social, .footer .card-community { grid-column: 1 / -1; }
+}
+
+/* blocks fade in as they scroll into view; a script in <head> adds .reveal to <html> only when motion is welcome */
+.reveal [data-reveal] { opacity: 0; translate: 0 32px; transition: opacity 1s ease var(--delay, 0s), translate 1s ease var(--delay, 0s); }
+.reveal [data-reveal].shown { opacity: 1; translate: none; }
+/* the navbar drops in from above */
+.reveal [data-reveal="down"] { translate: 0 -32px; }
