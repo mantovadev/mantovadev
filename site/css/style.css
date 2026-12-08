@@ -162,7 +162,7 @@ body {
 .archive-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .archive-list { grid-column: 1 / -1; display: flex; flex-direction: column; }
 /* the button to every meetup (only there when the archive does not show them all): beside the heading, at the bottom of its row */
-.archive-more { grid-column: 9 / -1; justify-self: end; align-self: end; }
+.archive-more { grid-column: 9 / -1; grid-row: 1; justify-self: end; align-self: end; } /* after the list in the HTML, so Tab reaches it last */
 .archive-row {
   --bg: var(--magenta-dark); --fg: var(--ink); --accent: var(--magenta); --on-accent: var(--ink);
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; column-gap: var(--gutter);
@@ -213,7 +213,7 @@ body {
   /* the three cards one under the other: side by side they get too narrow */
   .cards { grid-template-columns: 1fr; }
   /* at the end of the archive, full width */
-  .archive-more { grid-column: 1 / -1; order: 1; justify-self: stretch; }
+  .archive-more { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
   .archive-more .btn { width: 100%; justify-content: center; }
   .photos { grid-template-columns: repeat(3, 1fr); }
   /* stacked: the event cards first, the community card full width below them */

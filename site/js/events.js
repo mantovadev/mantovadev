@@ -4,10 +4,12 @@
 //   - the past ones fill "archivio" (the latest 9), and the newest with a video is also the hero card "Riguarda l'evento"
 // Fields:
 //   theme: as in the README front matter: "talk" (default), "events" or "mono" (black and white, for partner events)
-//   date: YYYY-MM-DD; title: the README's H1 after "Mantova Dev #N - "; subtitle: the first talk's subtitle
+//   date: YYYY-MM-DD; title: the README's H1 after "Mantova Dev #N - ", the same as its first talk's title in the front
+//   matter; subtitle: the first talk's subtitle
 //   speakers: every talk's speakers
 //   signup: the registration page; video: the YouTube live, the same link before and after the meetup (leave it out if
-//           there is no recording: the archive row then has no button)
+//           there is no recording: the archive row then has no button). Clean links only: no timestamp (&t=) and no
+//           tracking parameters (si=, utm_..., fbclid, aff...)
 //   logos: optional, replaces the theme's logo (a partner event: our logo plus theirs), paths inside site/
 window.EVENTS = [
   {
@@ -27,7 +29,7 @@ window.EVENTS = [
     speakers: ["Debora Montoli", "Elia Golfetto", "Andrea Pinotti"],
     logos: ["assets/logos/talk-mono.svg", "assets/logos/ifweb.svg"],
     signup: "https://www.eventbrite.it/e/biglietti-da-notion-a-tutto-il-resto-nuovi-orizzonti-dellorganizzazione-digitale-2003057411639",
-    video: "https://www.youtube.com/watch?v=5R_9_7_PjIA&t=4304s",
+    video: "https://www.youtube.com/watch?v=5R_9_7_PjIA",
   },
   {
     theme: "talk",

@@ -2,10 +2,13 @@
 // (events/<date>/README.md). Without one, it shows a generic Mantova Dev overlay.
 // Boxes are [x, y, width, height] in canvas pixels; obs-scenes.py places the video sources on the same slots.
 (async () => {
-  // palette and logos per theme: a default and overrides per page
-  const TEAL = { palette: "teal", logo: "mantova-dev-logo.svg", event: "events-logo.svg" };
-  const MAGENTA = { palette: "magenta", logo: "mantova-dev-logo-purple.svg", event: "talk-logo.svg" };
-  const MONO = { palette: "mono", logo: "mantova-dev-logo-black.svg", event: "talk-logo-black.svg" };
+  // palette and logos per theme: a default and overrides per page. The event logos are the site's (site/ holds the
+  // originals of what both use), ours are in assets/logos/
+  const OWN = "assets/logos/";
+  const SITE = "../../site/assets/";
+  const TEAL = { palette: "teal", logo: `${OWN}mantova-dev-logo.svg`, event: `${SITE}logos/events.svg` };
+  const MAGENTA = { palette: "magenta", logo: `${OWN}mantova-dev-logo-purple.svg`, event: `${SITE}logos/talk.svg` };
+  const MONO = { palette: "mono", logo: `${OWN}mantova-dev-logo-black.svg`, event: `${SITE}logos/talk-mono.svg` };
   const THEMES = {
     talk: { default: MAGENTA, inizio: TEAL, fine: TEAL },
     events: { default: TEAL },
@@ -26,12 +29,11 @@
   const partner = event?.partner ?? {};
   // Inizio and Fine of the talk theme: each logo is the teal file with the magenta one on top, animated in overlay.css (.swap)
   const SWAP = theme === "talk" && (layout === "inizio" || layout === "fine");
-  const src = (file) => `assets/logos/${file}`;
   const img = (cls, slot, own) => {
     if (partner[slot]) return `<img class="${cls} partner" src="../../events/${event.date}/${esc(partner[slot])}" alt="">`;
-    if (!SWAP) return `<img class="${cls}" src="${src(own)}" alt="">`;
+    if (!SWAP) return `<img class="${cls}" src="${own}" alt="">`;
     const to = own === TEAL.logo ? MAGENTA.logo : MAGENTA.event;
-    return `<span class="${cls} swap"><img src="${src(own)}" alt=""><img class="to" src="${src(to)}" alt=""></span>`;
+    return `<span class="${cls} swap"><img src="${own}" alt=""><img class="to" src="${to}" alt=""></span>`;
   };
 
   body.dataset.theme = theme;
@@ -72,7 +74,7 @@
     const logo = img("logo", "lockup", brand.logo);
     // Fine: the lockup on top, the thanks in the middle; at the bottom the claim on the left and a card with the socials and the QR on the right
     if (layout === "fine") {
-      const links = SOCIALS.map((name) => `<li><svg aria-label="${name}"><use href="assets/icons.svg#${name}"/></svg></li>`).join("");
+      const links = SOCIALS.map((name) => `<li><svg aria-label="${name}"><use href="${SITE}icons.svg#${name}"/></svg></li>`).join("");
       add(`<div class="stage">${logo}${title}<div class="closing"><p class="claim">Build<br>knowledge<br>together.</p><div class="follow"><div class="follow-text"><div class="label">Follow us</div><ul class="socials">${links}</ul></div><svg class="qr" aria-label="mantova.dev"><use href="qr.svg#qr"/></svg></div></div></div>`);
       return;
     }

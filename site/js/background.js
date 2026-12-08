@@ -1,25 +1,26 @@
 // Animated block background on a 1920x1080 canvas (scale it with CSS if needed): horizontal stripes on a grid of cells, cut
 // by a density map, that slide and bend at random but move the way the timeline in the design does. It never repeats.
-// No dependencies, so the website can use it too. Site copy of stream/overlay/background.js with these additions: a
-// "transparent" background clears the canvas instead of painting it, so the page shows through; intro; minRun; and
-// stripes are drawn only whole: one that would run off the visible area (the page may crop the canvas, like a cover
-// background) or into a text margin is left out rather than shown cut; scale; stairs; still; and it only draws while the
-// canvas is on screen. It returns { stop }. grainTile makes the specks tile, so the page can use it too.
+// No dependencies. The one engine for the site and the stream overlays (stream/overlay/*.html load it from here). A
+// "transparent" background clears the canvas instead of painting it, so the page shows through. It only draws while the
+// canvas is on screen and returns { stop }. grainTile makes the specks tile, so the page can use it too.
 //   map: rows of digits, the share of rows lit in tenths, spread smoothly over the grid
 //   colors: [frame, background, blocks] keyframes over a 300-frame loop at 30 fps; one entry for a fixed palette
 //   grain: strength of the specks on the blocks, 0 for none
 //   motion: { gaps, x, y }: frames from one move to the next (one picked at random each time), and how far one move can go
 //           along x (slide, % of the distance between stripes) and y (bend, % of a wave)
 //   avoid: CSS selector of the page's text and logos: the blocks never come within MARGIN px of them
+//   whole: optional; true draws only whole stripes: one that would run off the visible area (the page may crop the canvas,
+//          like a cover background) or into a text margin is left out rather than shown cut. minRun and stairs need it
 //   intro: optional { delay, duration } in seconds: the stripes grow from nothing to the map's thickness, as the density
 //          field moves in during the first second of the "Sfondo" timeline in the social design
-//   minRun: optional, in canvas px: stripes that show narrower than this are left out, so no slivers at the sides
+//   minRun: optional, with whole, in canvas px: stripes that show narrower than this are left out, so no slivers
 //   scale: optional, CSS px per canvas px. Without it the canvas is 1920x1080, scaled by the page. With it the canvas
 //          takes the size of its box and the cells keep one size: a wider box gets more cells, so the stripes grow
 //          longer, never taller (the map stretches over them)
 //   stairs: optional; true keeps two stacked rows of a stripe from running exactly as long, so stripes step
 //   still: optional; true draws one frame at full thickness, no intro and no animation, and draws it again when the box
-//          resizes or the page finishes loading (for visitors who ask for less motion)
+//          resizes, the page scrolls (a fixed navbar in avoid moves over it) or finishes loading (for visitors who ask for
+//          less motion)
 // A 256 px tile of black and white specks at low alpha, about the given spread in brightness on a mid-tone block. The stripes
 // lay it on their blocks, and the site tiles it over its background too.
 window.grainTile = (grain) => {
@@ -35,7 +36,7 @@ window.grainTile = (grain) => {
   return tile;
 };
 
-window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, minRun = 0, scale, stairs, still }) => {
+window.playBackground = (canvas, { map, colors, grain, motion, avoid, whole, intro, minRun = 0, scale, stairs, still }) => {
   const PERIOD = 4; // rows from one stripe to the next
   const LOOP = 300;
   // the grid: columns 35 px apart from x 15, rows 45.5 px apart from y 40, as in the 1920x1080 design
@@ -172,8 +173,9 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
     const blocked = (row, col) => seen.rects.some(([l, t, r, b]) => XS[col] < r && XS[col + 1] > l && YS[row] < b && YS[row + 1] > t);
     // a row shows if it is in view and not the thin leftover at the bottom of a box that ends mid-row
     const shown = (row) => row >= 0 && row < ROWS && YS[row] >= vt - 0.5 && YS[row + 1] <= vb + 0.5 && YS[row + 1] - YS[row] >= 40;
-    // each stripe, in each column, lights a run of rows: a segment. It is kept only if it shows whole, so a stripe never
-    // looks cut at the top or bottom. bands: stripe index -> column -> [first row, last row]
+    const cells = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+    // each stripe, in each column, lights a run of rows: a segment. With whole, it is kept only if it shows whole, so a
+    // stripe never looks cut at the top or bottom. bands: stripe index -> column -> [first row, last row]
     const bands = new Map();
     for (let col = 0; col < COLS; col++) {
       // straight stripes, bent by one wave across the whole width
@@ -192,6 +194,11 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
         const d = row - base - wave;
         const k = Math.round(d / PERIOD);
         const lit = share > 0 && Math.abs(d - k * PERIOD) < (share * PERIOD) / 2;
+        if (!whole) {
+          // every lit cell on the grid and clear of the text, cut stripes included
+          if (lit && row >= 0 && row < ROWS && !blocked(row, col)) cells[row][col] = 1;
+          continue;
+        }
         if (!lit || seg?.k !== k) close();
         if (!lit) continue;
         seg ??= { k, first: row, last: row, whole: true };
@@ -201,7 +208,6 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
       close();
     }
     // neighbouring segments of one stripe make a run; a run that shows narrower than minRun is left out
-    const cells = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
     for (const cols of bands.values()) {
       let run = [];
       const flush = () => {
@@ -258,9 +264,16 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
   let stopped = false;
   const observers = [];
   if (still) {
-    // one frame, redrawn when what it was measured against changes: the box, the fonts, the images
+    // one frame, redrawn when what it was measured against changes: the box, the scroll, the fonts, the images
     const again = () => { if (!stopped) draw(0); };
     again();
+    let queued = false;
+    const scrolled = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; again(); });
+    };
+    addEventListener("scroll", scrolled, { passive: true });
     if ("ResizeObserver" in window) {
       const resize = new ResizeObserver(again);
       resize.observe(canvas);
@@ -268,7 +281,7 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
     }
     document.fonts?.ready.then(again);
     addEventListener("load", again);
-    return { stop: () => { stopped = true; observers.forEach((o) => o.disconnect()); } };
+    return { stop: () => { stopped = true; removeEventListener("scroll", scrolled); observers.forEach((o) => o.disconnect()); } };
   }
 
   // nothing is drawn while the canvas is off screen; on its way back it draws at once

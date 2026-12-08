@@ -1,4 +1,5 @@
-// Page behaviour: the grain over the page, the animated stripes in the hero, the event cards and the footer year.
+// Page behaviour: the grain, the stripes, the event cards, the fade-ins, the navbar, the footer logo, the phone photo row
+// and the footer year.
 // Every part runs on its own: if one fails (a bad entry in events.js, a script that did not load) it is logged and the rest
 // of the page, the fade-ins above all, still works.
 const safely = (part) => {
@@ -8,8 +9,6 @@ const safely = (part) => {
     console.error(error);
   }
 };
-// tells the script in <head> that this one ran, so it does not undo the hidden state of the fade-ins (see index.html)
-document.documentElement.dataset.ready = "";
 
 // Grain: the same specks background.js lays on its blocks (grainTile), tiled over the whole page background. The stripes keep
 // the teal theme strength of stream/overlay/backgrounds.js; the page gets a little less, as the dark background shows it more.
@@ -22,7 +21,7 @@ safely(() => {
 // Stripes: the overlay engine on a transparent canvas, so the page shows through. The canvas fills its section and its
 // cells keep the size they have in the 1440 px design (scale): a wider window makes the stripes longer, never taller.
 // Each digit of a map is how thick the stripes get there, in tenths, over 14 x 6 blocks stretched across the section.
-// minRun leaves out slivers narrower than three cells, and the engine never draws a stripe cut at the top or bottom.
+// whole keeps out stripes cut at the top or bottom, and minRun slivers narrower than three cells.
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // phones get their own map and cell size (phone, phoneScale), drawn for the room the layout leaves them there
 const narrow = matchMedia("(max-width: 720px)");
@@ -43,6 +42,7 @@ const start = (run, intro) => {
     // with less motion asked for: one still frame, no growing in
     intro: calm ? null : intro,
     still: calm,
+    whole: true,
     minRun: 105,
     stairs: true,
   });
@@ -163,6 +163,8 @@ safely(() => {
       }
     }, { rootMargin: "0px 0px -10% 0px" });
     const blocks = [...document.querySelectorAll("[data-reveal]")];
+    // tells the script in <head> the fade-ins are set up, so it does not undo their hidden state (see index.html)
+    document.documentElement.dataset.ready = "";
     // what is on screen at load (the hero) starts two frames later, once its hidden state has been painted, so the
     // fade actually runs; the rest waits for the scroll
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -222,7 +224,7 @@ safely(() => {
       const matrix = document.createElementNS(NS, "feColorMatrix");
       filter.append(blur, matrix);
       defs.append(filter);
-      return { letter, plain: letter.querySelector(":scope > :not(.pix)"), pixel: letter.querySelector(".pix"), blur, matrix, t: 0, to: 0, from: 0, start: 0 };
+      return { letter, plain: letter.querySelector(":scope > :not(.pix)"), pixel: letter.querySelector(".pix"), blur, matrix, t: 0, to: 0 };
     });
     // t is how far the letter is toward its pixel version, 0 to 1
     const paint = (item) => {
@@ -324,7 +326,6 @@ safely(() => {
   if (photos && !calm) {
     const phone = matchMedia("(max-width: 720px)");
     let visible = false;
-    let resume = 0;
     // our own ease-in-out glide instead of the browser's quick smooth scroll, which fights the snapping and steps; the
     // snapping is off while it runs
     let glideFrame = 0;
@@ -343,7 +344,7 @@ safely(() => {
       glideFrame = requestAnimationFrame(tick);
     };
     const next = () => {
-      if (!phone.matches || !visible || Date.now() < resume) return;
+      if (!phone.matches || !visible) return;
       const step = photos.children[1].offsetLeft - photos.children[0].offsetLeft; // one photo and its gap
       const end = photos.scrollWidth - photos.clientWidth - 2;
       if (photos.scrollLeft >= end) { clearInterval(timer); return; } // one pass, so it never keeps moving for good
@@ -370,7 +371,8 @@ safely(() => {
     photos.addEventListener("pointerup", drop);
     photos.addEventListener("pointercancel", drop);
     photos.addEventListener("dragstart", (event) => event.preventDefault());
-    for (const type of ["touchstart", "pointerdown", "wheel"]) photos.addEventListener(type, () => { resume = Date.now() + 7000; stopGlide(); }, { passive: true });
+    // the first touch, drag or wheel hands the row to the visitor: no more auto advance
+    for (const type of ["touchstart", "pointerdown", "wheel"]) photos.addEventListener(type, () => { clearInterval(timer); stopGlide(); }, { passive: true });
   }
 });
 
