@@ -77,7 +77,7 @@ const band = () =>
     scale: 0.75, // the band at 1440 px wide shows 1920 canvas px
     phoneScale: 0.65, // the same cells as the hero on phones, so the stripes are as thick in both
     color: "#e00384",
-    avoid: "#proponi .talk-head > *, #proponi .talk-body, #proponi .btn-mail",
+    avoid: "#proponi .talk-head > *, #proponi .talk-body, #proponi .talk-cta > *",
     intro: { delay: 0.6, duration: 1.5 },
   });
 const bandBox = document.querySelector("#proponi .band-inner");

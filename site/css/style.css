@@ -155,8 +155,12 @@ body {
 .talk-head h2 { margin-top: 16px; font-size: 2rem; line-height: 1; text-transform: uppercase; }
 .talk-logo { width: 90px; height: auto; }
 .talk-body { display: flex; flex-direction: column; gap: 16px; max-width: 800px; }
-.btn-mail { margin-top: 24px; font-size: 1.25rem; }
-.btn-mail svg { width: 24px; height: 24px; }
+/* the proposal form, with the email below for who prefers it */
+.talk-cta { margin-top: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.btn-propose { font-size: 1.25rem; }
+.btn-propose svg { width: 24px; height: 24px; }
+.talk-alt { font-size: .9375rem; }
+.talk-alt a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* archive: one row per past meetup (without a recording, no button), colored by its theme like the event cards */
 .archive-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
@@ -266,11 +270,12 @@ body {
   /* room above the title for the band's stripes */
   .band-inner { padding-block: 96px; }
   .talk { gap: 32px; }
-  .btn-mail { margin-top: 8px; font-size: 1rem; }
+  .talk-cta { margin-top: 8px; }
+  .btn-propose { font-size: 1rem; }
   /* button labels a step below the titles they sit under */
   .event-btn { font-size: 1rem; }
   .archive-btn { font-size: .8125rem; }
-  .btn-mail svg { width: 20px; height: 20px; }
+  .btn-propose svg { width: 20px; height: 20px; }
   .talk-logo { width: 72px; }
   .footer .card-social, .footer .card-community { grid-column: 1 / -1; }
 }
