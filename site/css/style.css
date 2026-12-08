@@ -73,6 +73,8 @@ body {
    and comes back on the way up (js/main.js sets .scrolled and .away) */
 .nav, .reveal .nav[data-reveal] { transition: opacity 1s ease var(--delay, 0s), translate 1s ease var(--delay, 0s), transform .4s ease, background-color .3s ease; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 10; padding: 24px var(--edge); }
+/* with less motion the navbar jumps instead of sliding, and the still stripes are measured against where it is */
+@media (prefers-reduced-motion: reduce) { .nav { transition: background-color .3s ease; } }
 .nav.scrolled { background-color: color-mix(in srgb, var(--teal-dark) 92%, transparent); backdrop-filter: blur(8px); }
 .nav.away { transform: translateY(-100%); }
 /* a link that takes the focus brings the hidden navbar back */

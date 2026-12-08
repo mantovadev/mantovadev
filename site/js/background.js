@@ -10,7 +10,7 @@
 //           along x (slide, % of the distance between stripes) and y (bend, % of a wave)
 //   avoid: CSS selector of the page's text and logos: the blocks never come within MARGIN px of them
 //   whole: optional; true draws only whole stripes: one that would run off the visible area (the page may crop the canvas,
-//          like a cover background) or into a text margin is left out rather than shown cut. minRun and stairs need it
+//          like a cover background) or into a text margin is left out rather than shown cut. minRun needs it
 //   intro: optional { delay, duration } in seconds: the stripes grow from nothing to the map's thickness, as the density
 //          field moves in during the first second of the "Sfondo" timeline in the social design
 //   minRun: optional, with whole, in canvas px: stripes that show narrower than this are left out, so no slivers
@@ -182,7 +182,7 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, whole, int
       const wave = -WAVE * Math.sin(((W / 2 - (XS[col] + XS[col + 1]) / 2) / W + oy / 100) * 2 * Math.PI);
       let seg = null;
       const close = () => {
-        if (seg?.whole) {
+        if (seg?.intact) {
           if (!bands.has(seg.k)) bands.set(seg.k, new Map());
           bands.get(seg.k).set(col, [seg.first, seg.last]);
         }
@@ -201,9 +201,9 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, whole, int
         }
         if (!lit || seg?.k !== k) close();
         if (!lit) continue;
-        seg ??= { k, first: row, last: row, whole: true };
+        seg ??= { k, first: row, last: row, intact: true };
         seg.last = row;
-        if (!shown(row) || blocked(row, col)) seg.whole = false;
+        if (!shown(row) || blocked(row, col)) seg.intact = false;
       }
       close();
     }
@@ -267,11 +267,12 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, whole, int
     // one frame, redrawn when what it was measured against changes: the box, the scroll, the fonts, the images
     const again = () => { if (!stopped) draw(0); };
     again();
+    // two frames after the scroll, so the page's own scroll handlers (a navbar coming back) have run first
     let queued = false;
     const scrolled = () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; again(); });
+      requestAnimationFrame(() => requestAnimationFrame(() => { queued = false; again(); }));
     };
     addEventListener("scroll", scrolled, { passive: true });
     if ("ResizeObserver" in window) {

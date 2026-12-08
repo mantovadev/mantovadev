@@ -320,7 +320,7 @@ safely(() => {
 });
 
 // The photos on phones (a swipeable row, see .photos in style.css): they move on by one every few seconds while on screen,
-// and stop for a while once the visitor touches them
+// one pass only, and stop for good once the visitor moves the row
 safely(() => {
   const photos = document.querySelector(".photos");
   if (photos && !calm) {
@@ -371,8 +371,23 @@ safely(() => {
     photos.addEventListener("pointerup", drop);
     photos.addEventListener("pointercancel", drop);
     photos.addEventListener("dragstart", (event) => event.preventDefault());
-    // the first touch, drag or wheel hands the row to the visitor: no more auto advance
-    for (const type of ["touchstart", "pointerdown", "wheel"]) photos.addEventListener(type, () => { clearInterval(timer); stopGlide(); }, { passive: true });
+    // a sideways swipe, a mouse drag or a sideways wheel hands the row to the visitor: no more auto advance. A page scroll
+    // that only starts on the row pauses the glide under the finger and leaves the rest as it was
+    const handOver = () => { clearInterval(timer); stopGlide(); };
+    let touch = null;
+    photos.addEventListener("touchstart", (event) => {
+      stopGlide();
+      touch = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }, { passive: true });
+    photos.addEventListener("touchmove", (event) => {
+      if (!touch) return;
+      const dx = Math.abs(event.touches[0].clientX - touch.x);
+      const dy = Math.abs(event.touches[0].clientY - touch.y);
+      if (dx > 10 && dx > dy) handOver();
+      if (dx > 10 || dy > 10) touch = null; // decided by the first move
+    }, { passive: true });
+    photos.addEventListener("pointerdown", (event) => { if (event.pointerType === "mouse") handOver(); });
+    photos.addEventListener("wheel", (event) => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) handOver(); }, { passive: true });
   }
 });
 
