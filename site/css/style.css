@@ -73,6 +73,8 @@ body {
    and comes back on the way up (js/main.js sets .scrolled and .away) */
 .nav, .reveal .nav[data-reveal] { transition: opacity 1s ease var(--delay, 0s), translate 1s ease var(--delay, 0s), transform .4s ease, background-color .3s ease; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 10; padding: 24px var(--edge); }
+/* with less motion the navbar jumps instead of sliding, and the still stripes are measured against where it is */
+@media (prefers-reduced-motion: reduce) { .nav { transition: background-color .3s ease; } }
 .nav.scrolled { background-color: color-mix(in srgb, var(--teal-dark) 92%, transparent); backdrop-filter: blur(8px); }
 .nav.away { transform: translateY(-100%); }
 /* a link that takes the focus brings the hidden navbar back */
@@ -155,14 +157,18 @@ body {
 .talk-head h2 { margin-top: 16px; font-size: 2rem; line-height: 1; text-transform: uppercase; }
 .talk-logo { width: 90px; height: auto; }
 .talk-body { display: flex; flex-direction: column; gap: 16px; max-width: 800px; }
-.btn-mail { margin-top: 24px; font-size: 1.25rem; }
-.btn-mail svg { width: 24px; height: 24px; }
+/* the proposal form, with the email below for who prefers it */
+.talk-cta { margin-top: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.btn-propose { font-size: 1.25rem; }
+.btn-propose svg { width: 24px; height: 24px; }
+.talk-alt { font-size: .9375rem; }
+.talk-alt a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* archive: one row per past meetup (without a recording, no button), colored by its theme like the event cards */
 .archive-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .archive-list { grid-column: 1 / -1; display: flex; flex-direction: column; }
 /* the button to every meetup (only there when the archive does not show them all): beside the heading, at the bottom of its row */
-.archive-more { grid-column: 9 / -1; justify-self: end; align-self: end; }
+.archive-more { grid-column: 9 / -1; grid-row: 1; justify-self: end; align-self: end; } /* after the list in the HTML, so Tab reaches it last */
 .archive-row {
   --bg: var(--magenta-dark); --fg: var(--ink); --accent: var(--magenta); --on-accent: var(--ink);
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; column-gap: var(--gutter);
@@ -213,7 +219,7 @@ body {
   /* the three cards one under the other: side by side they get too narrow */
   .cards { grid-template-columns: 1fr; }
   /* at the end of the archive, full width */
-  .archive-more { grid-column: 1 / -1; order: 1; justify-self: stretch; }
+  .archive-more { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
   .archive-more .btn { width: 100%; justify-content: center; }
   .photos { grid-template-columns: repeat(3, 1fr); }
   /* stacked: the event cards first, the community card full width below them */
@@ -266,11 +272,12 @@ body {
   /* room above the title for the band's stripes */
   .band-inner { padding-block: 96px; }
   .talk { gap: 32px; }
-  .btn-mail { margin-top: 8px; font-size: 1rem; }
+  .talk-cta { margin-top: 8px; }
+  .btn-propose { font-size: 1rem; }
   /* button labels a step below the titles they sit under */
   .event-btn { font-size: 1rem; }
   .archive-btn { font-size: .8125rem; }
-  .btn-mail svg { width: 20px; height: 20px; }
+  .btn-propose svg { width: 20px; height: 20px; }
   .talk-logo { width: 72px; }
   .footer .card-social, .footer .card-community { grid-column: 1 / -1; }
 }

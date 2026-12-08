@@ -2051,7 +2051,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 def cubic_bezier(points):
     """CSS cubic-bezier(x1, y1, x2, y2) as a function of time 0..1 (Newton's method, as
-    stream/overlay/background.js does)."""
+    site/js/background.js does)."""
     x1, y1, x2, y2 = points
     cx, cy = 3 * x1, 3 * y1
     bx, by = 3 * (x2 - x1) - cx, 3 * (y2 - y1) - cy
@@ -2180,7 +2180,7 @@ def overlay_images(images, first_input: int, label: str):
 
 
 # ------------------------------------------------------------------ background blocks
-# A port of stream/overlay/background.js to the vertical canvas: horizontal stripes on a
+# A port of site/js/background.js to the vertical canvas: horizontal stripes on a
 # grid of cells, cut by a density map, that slide and bend the way the overlays do. Here
 # the density map is random for each clip (seeded, so the same clip always gets the same
 # background) and the motion ends where it started, so the reel loops without a jump.

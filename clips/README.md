@@ -37,7 +37,7 @@ and looks from the design in Figma: `mantovadev-talk` for clips of a talk,
 `mantovadev-talk-ifweb-notion` for the talks of #6 (with the partners' logos) and
 `mantovadev-events` for reels about Mantova Dev and its events, each also as `-stack`
 (slide above, camera below). The animated background
-is the one of the stream overlays (`stream/overlay/background.js`) ported to the
+is the one of the stream overlays (`site/js/background.js`) ported to the
 vertical canvas, with a random density for each clip, and `--scene` reads the OBS
 layouts in `stream/overlay/layouts.js`: the clips pipeline reads `stream/`, never
 writes it.

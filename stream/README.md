@@ -3,7 +3,7 @@
 OBS setup for streaming meetups on YouTube: brand overlays and a generated scene collection. The look follows the design by Giovanni Serretiello.
 
 - `overlay/`: one HTML page per scene, loaded in OBS as 1920x1080 browser sources. `layouts.js` holds the video slots. The event info comes from the front matter of today's `events/<date>/README.md`, else of the next or newest event folder on GitHub's `main` (pull first). With none, the overlays show a generic Mantova Dev version.
-- `overlay/background.js` draws the animated blocks; `overlay/backgrounds.js` holds, for each theme, the colors and a density map for each filler page plus one shared by the video scenes. To keep an area clear, set its map digits to 0. The blocks move at random, calm behind the video scenes and faster on the fillers, and never come within 40 px of text and logos. `overlay/assets/noise.png` is the grain over them.
+- `site/js/background.js` draws the animated blocks (the site's engine, loaded from there, like the social icons and the event logos); `overlay/backgrounds.js` holds, for each theme, the colors and a density map for each filler page plus one shared by the video scenes. To keep an area clear, set its map digits to 0. The blocks move at random, calm behind the video scenes and faster on the fillers, and never come within 40 px of text and logos. `overlay/assets/noise.png` is the grain over them.
 - `obs-scenes.py`: writes an OBS scene collection whose video sources sit on the same slots.
 
 ## Scenes
