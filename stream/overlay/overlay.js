@@ -72,7 +72,7 @@
     const logo = img("logo", "lockup", brand.logo);
     // Fine: the lockup on top, the thanks in the middle; at the bottom the claim on the left and a card with the socials and the QR on the right
     if (layout === "fine") {
-      const links = SOCIALS.map((name) => `<li><svg aria-label="${name}"><use href="../../site/icons.svg#${name}"/></svg></li>`).join("");
+      const links = SOCIALS.map((name) => `<li><svg aria-label="${name}"><use href="assets/icons.svg#${name}"/></svg></li>`).join("");
       add(`<div class="stage">${logo}${title}<div class="closing"><p class="claim">Build<br>knowledge<br>together.</p><div class="follow"><div class="follow-text"><div class="label">Follow us</div><ul class="socials">${links}</ul></div><svg class="qr" aria-label="mantova.dev"><use href="qr.svg#qr"/></svg></div></div></div>`);
       return;
     }

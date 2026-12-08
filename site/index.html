@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mantova Dev | Developer community e meetup gratuiti a Mantova</title>
-<meta name="description" content="La tech community di Mantova per sviluppatori e appassionati. Meetup gratuiti con talk, demo e networking.">
+<meta name="description" content="La tech community di Mantova per sviluppatori e appassionati. Eventi gratuiti con talk, demo e networking.">
 <link rel="canonical" href="https://mantova.dev/">
 <meta name="theme-color" content="#041917">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Mantova Dev">
 <meta property="og:url" content="https://mantova.dev/">
 <meta property="og:title" content="Mantova Dev">
-<meta property="og:description" content="La tech community per sviluppatori e appassionati. Meetup gratuiti a Mantova.">
+<meta property="og:description" content="La tech community per sviluppatori e appassionati. Eventi gratuiti a Mantova.">
 <meta property="og:image" content="https://mantova.dev/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -51,247 +51,186 @@
 </script>
 <link rel="preconnect" href="https://api.fontshare.com">
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
-<style>
-  :root {
-    --teal: #03e0cf;
-    --accent: var(--teal);
-    --magenta: #e00384;
-    --bg: #041917;
-    --ink: #fffafb;
-    --muted: color-mix(in srgb, var(--ink) 72%, var(--bg));
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<!-- hide the blocks that fade in before the first paint, so the hero can fade in too (see js/main.js) -->
+<script>
+  // the blocks marked data-reveal start hidden and fade in; if js/main.js has not run after 4 s, show them anyway
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+    document.documentElement.classList.add("reveal");
+    setTimeout(() => { if (!document.documentElement.hasAttribute("data-ready")) document.documentElement.classList.remove("reveal"); }, 4000);
   }
-  * { box-sizing: border-box; margin: 0; }
-  body {
-    /* the teal glow lives on the page, not on .hero, so it stays behind the fixed pixels */
-    background: radial-gradient(ellipse 60% 50% at 50% 45%, color-mix(in srgb, var(--accent) 12%, var(--bg)), var(--bg)) top / 100% 100svh no-repeat, var(--bg);
-    color: var(--ink);
-    font: 500 1.125rem/1.6 Satoshi, system-ui, sans-serif;
-    overflow-x: hidden;
-  }
-  .hero {
-    position: relative;
-    overflow: clip;
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    padding: 4rem max(16px, 6vw);
-    text-align: center;
-  }
-  .hero > :not(.px) { max-width: 46rem; }
-  /* pixel groups: a --cols x --rows grid of squares, filled by the script at the end */
-  .px { position: absolute; width: calc(var(--cols) * var(--s)); height: calc(var(--rows) * var(--s)); pointer-events: none; }
-  .px.col { display: none; }
-  /* phones: a band of 13px squares atop the hero and each section, alternating right and left */
-  .px.side { --s: 13px; right: 0; }
-  .px.side.left { right: auto; left: 0; transform: scaleX(-1); }
-  .px i {
-    position: absolute;
-    left: calc(var(--x) * var(--s));
-    top: calc(var(--y) * var(--s));
-    width: var(--s);
-    height: var(--s);
-    background: var(--teal);
-    animation: px-drift var(--t) steps(1) var(--d) infinite;
-  }
-  /* browsers without color-mix() keep the squares teal */
-  @supports (color: color-mix(in srgb, red clamp(0%, 50%, 100%), blue)) {
-    .px i { background: color-mix(in srgb, var(--magenta) clamp(0%, (var(--p, 0) - var(--o)) * 400%, 100%), var(--teal)); }
-  }
-  @keyframes px-drift {
-    25% { translate: 100% 0; }
-    50% { translate: 100% -100%; }
-    75% { translate: 0 -100%; }
-  }
-  @media (prefers-reduced-motion: reduce) { .px i { animation: none; } }
-  /* wide screens: two columns pinned to the window edges, filling the margins beside the text */
-  @media (min-width: 80rem) {
-    /* whole-pixel squares: fractional sizes leave thin dark seams between neighbours */
-    .px.col { --px: min(20rem, calc((100vw - 46rem) / 2 - 1rem)); --s: calc(var(--px) / 12); display: block; position: fixed; top: 0; z-index: -1; }
-    @supports (width: round(down, 1.5px, 1px)) { .px.col { --s: round(down, var(--px) / 12, 1px); } }
-    .px.col.left { left: 0; }
-    .px.col.right { right: 0; transform: scaleX(-1); }
-    .px.side { display: none; }
-    /* drawn as a background so it spans the text width, like the bars above the cards */
-    section + section { background: linear-gradient(var(--accent), var(--accent)) top / calc(100% - 32px) 3px no-repeat; }
-  }
-  .logo { display: block; width: 26rem; max-width: 100%; height: auto; margin-inline: auto; }
-  section { position: relative; max-width: calc(46rem + 32px); margin-inline: auto; padding: 5rem 16px; }
-  /* phones: the hero leaves room for the first section's band (1rem + 39px) so it shows on the opening screen */
-  @media (width < 80rem) {
-    .hero { min-height: calc(100svh - 2rem - 39px); padding-top: calc(1rem + 39px + 2rem); padding-bottom: 1rem; }
-    section { overflow-x: clip; padding: calc(1rem + 39px + 30px) 16px 2.5rem; }
-    .px.side { top: 1rem; }
-  }
-  /* magenta is the talk.md sub-brand color */
-  #proponi { --accent: var(--magenta); }
-  #proponi .cta a:not(:hover) { color: var(--ink); }
-  .label { color: var(--accent); font-weight: 700; }
-  h2 { margin-top: .25rem; font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.15; text-transform: uppercase; }
-  h2, h3 { text-wrap: balance; }
-  p { text-wrap: pretty; }
-  section p { margin-top: 1rem; color: var(--muted); }
-  .tagline { margin-top: 2.5rem; font-size: clamp(1.75rem, 5vw, 2.75rem); line-height: 1.15; font-weight: 700; text-transform: uppercase; }
-  .about { margin-top: 1rem; color: var(--muted); }
-  .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
-  .hero .cta { justify-content: center; }
-  .cta a {
-    padding: .7rem 1.2rem;
-    border: 2px solid var(--accent);
-    color: var(--accent);
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .cta a:first-child { background: var(--accent); color: var(--bg); }
-  .cta a:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .5rem 1rem; margin-top: 2.5rem; }
-  /* subgrid keeps headings and texts on shared rows, even when a heading wraps */
-  .cards div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: .25rem; border-top: 3px solid var(--magenta); padding-top: .75rem; }
-  .cards h3 { font-size: 1rem; text-transform: uppercase; }
-  .cards p { margin: 0 0 1.5rem; font-size: 1rem; text-wrap: wrap; }
-  .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; margin-top: 1.5rem; }
-  .links ul { display: flex; padding: 0; list-style: none; }
-  .links a { display: flex; align-items: center; justify-content: center; gap: .45rem; min-width: 2.75rem; height: 2.75rem; padding-inline: .5rem; color: var(--ink); font-weight: 700; text-decoration: none; }
-  .links .socials a { color: var(--muted); }
-  .links a:hover { color: var(--accent); }
-  .links svg { width: 1.3rem; height: 1.3rem; }
-  a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-</style>
+</script>
 </head>
 <body>
-<header class="hero">
-  <div class="px col left" aria-hidden="true"></div>
-  <div class="px col right" aria-hidden="true"></div>
-  <div class="px side" data-shape="side" aria-hidden="true"></div>
-  <h1>
-    <img class="logo" src="logo.svg" alt="Mantova Dev" width="1311" height="177">
-  </h1>
-
-  <p class="tagline">La tech community per sviluppatori e appassionati</p>
-  <p class="about">Meetup gratuiti a Mantova per developer, studenti, professionisti e curiosi.</p>
-
-  <div class="cta">
-    <a href="https://www.eventbrite.it/o/mantova-dev-121019352742" target="_blank" rel="noopener">Prossimi eventi</a>
-    <a href="#proponi">Proponi un talk</a>
+<nav class="nav" aria-label="Principale" data-reveal="down">
+  <div class="nav-inner">
+    <a class="nav-logo" href="/"><img src="assets/logo.svg" alt="Mantova Dev" width="1311" height="177"></a>
+    <ul class="nav-links">
+      <li><a href="#chi-siamo">Chi siamo</a></li>
+      <li><a href="#cosa-facciamo">Cosa facciamo</a></li>
+      <li><a href="#archivio">Archivio eventi</a></li>
+      <li><a class="btn btn-talk" href="#proponi">Proponi un talk</a></li>
+    </ul>
   </div>
-  <div class="links">
-    <ul>
-      <li><a href="https://t.me/+uESvpTqd1ZpmZGE0" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="icons.svg#telegram"/></svg>Telegram</a></li>
-      <li><a href="https://www.youtube.com/@MantovaDev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="icons.svg#youtube"/></svg>YouTube</a></li>
-      <li><a href="https://github.com/mantovadev/mantovadev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="icons.svg#github"/></svg>GitHub</a></li>
-    </ul>
+</nav>
+
+<header class="hero">
+  <div class="stripes" aria-hidden="true"><canvas></canvas></div>
+  <div class="hero-text" data-reveal style="--delay: .3s">
+    <h1>La tech community per sviluppatori e appassionati</h1>
+    <p class="about">Eventi gratuiti a Mantova per developer, studenti, professionisti e curiosi.</p>
     <ul class="socials">
-      <li><a href="https://www.linkedin.com/company/mantovadev" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true"><use href="icons.svg#linkedin"/></svg></a></li>
-      <li><a href="https://www.instagram.com/mantovadev" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg aria-hidden="true"><use href="icons.svg#instagram"/></svg></a></li>
-      <li><a href="https://www.tiktok.com/@mantova.dev" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg aria-hidden="true"><use href="icons.svg#tiktok"/></svg></a></li>
-      <li><a href="https://www.facebook.com/people/Mantova-Dev/61585731386115" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg aria-hidden="true"><use href="icons.svg#facebook"/></svg></a></li>
+      <li><a href="https://www.linkedin.com/company/mantovadev" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true"><use href="assets/icons.svg#linkedin"/></svg></a></li>
+      <li><a href="https://www.instagram.com/mantovadev" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg aria-hidden="true"><use href="assets/icons.svg#instagram"/></svg></a></li>
+      <li><a href="https://www.tiktok.com/@mantova.dev" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg aria-hidden="true"><use href="assets/icons.svg#tiktok"/></svg></a></li>
+      <li><a href="https://www.facebook.com/people/Mantova-Dev/61585731386115" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg aria-hidden="true"><use href="assets/icons.svg#facebook"/></svg></a></li>
     </ul>
+  </div>
+  <div class="hero-row" data-reveal style="--delay: .8s">
+    <div class="card card-community">
+      <p class="card-title">Partecipa alla community</p>
+      <ul class="community-links">
+        <li><a href="https://t.me/+uESvpTqd1ZpmZGE0" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#telegram"/></svg>Telegram</a></li>
+        <li><a href="https://www.youtube.com/@MantovaDev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#youtube"/></svg>YouTube</a></li>
+        <li><a href="https://github.com/mantovadev/mantovadev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#github"/></svg>GitHub</a></li>
+      </ul>
+    </div>
+    <!-- filled by js/main.js from js/events.js -->
+    <div class="events"><a class="fallback-link" href="https://www.eventbrite.com/cc/mantova-dev-4822410" target="_blank" rel="noopener">Tutti gli eventi su Eventbrite</a></div>
   </div>
 </header>
 
 <main>
-  <section id="chi-siamo">
-    <div class="px side left" data-shape="side" aria-hidden="true"></div>
-    <p class="label">chi-siamo.md</p>
-    <h2>Chi siamo</h2>
-    <p>Siamo una community locale nata per creare momenti di incontro informali tra chi si interessa di informatica, software e tecnologia: per lavoro, per studio o per semplice curiosità.</p>
-    <p>Vogliamo che a Mantova ci sia un punto di ritrovo dove condividere esperienze reali, imparare qualcosa di nuovo e trovare qualcuno con cui confrontarsi su un problema, un'idea o un progetto.</p>
-  </section>
-
-  <section id="cosa-facciamo">
-    <div class="px side" data-shape="side" aria-hidden="true"></div>
-    <p class="label">cosa-organizziamo.md</p>
-    <h2>Cosa organizziamo</h2>
-    <div class="cards">
-      <div>
-        <h3>Meetup</h3>
-        <p>Incontri gratuiti e aperti a tutti. Basta iscriversi all'evento e passare a trovarci.</p>
+  <section id="chi-siamo" class="section">
+    <div class="grid">
+      <div class="chi-text" data-reveal>
+        <p class="label">chi siamo<svg aria-hidden="true"><use href="assets/icons.svg#md-text"/></svg></p>
+        <h2 class="statement">Mantova Dev è uno spazio per chi vive la tecnologia.<br>Ci si incontra, ci si confronta, si cresce insieme.</h2>
+        <p>Siamo una community tech di Mantova per sviluppatori, studenti, professionisti, appassionati e curiosi.<br>Ci vediamo per ascoltare un talk e fare due chiacchiere, ognuno porta quello che sa e lo spazio cresce. Passa, anche solo per curiosità.</p>
       </div>
-      <div>
-        <h3>Talk e discussioni</h3>
-        <p>Interventi su programmazione, strumenti, processi, prodotti digitali ed esperienze personali.</p>
-      </div>
-      <div>
-        <h3>Networking</h3>
-        <p>Occasioni per conoscersi e scambiare idee con developer, studenti, professionisti e curiosi.</p>
+      <div class="photos" data-reveal>
+        <img src="assets/img/community-1.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
+        <img src="assets/img/community-2.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
+        <img src="assets/img/community-3.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
+        <img src="assets/img/community-4.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
+        <img src="assets/img/community-5.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
+        <img src="assets/img/community-6.webp" alt="Un momento di un meetup di Mantova Dev" width="720" height="720" loading="lazy">
       </div>
     </div>
-    <p>Al centro c'è l'informatica, ma le porte sono aperte a qualsiasi argomento che possa interessare la community. Nessun linguaggio o stack preferito: contano la curiosità e la voglia di condividere.</p>
   </section>
 
-  <section id="proponi">
-    <div class="px side left" data-shape="side" aria-hidden="true"></div>
-    <p class="label">proponi-un-talk.md</p>
-    <h2>Vuoi proporre un talk?</h2>
-    <p>Chiunque può proporre un intervento, a qualsiasi livello di esperienza: un'idea, una demo, la retrospettiva di un progetto o anche solo uno spunto di discussione. Non servono slide perfette, basta un contenuto utile o che faccia riflettere.</p>
-    <p>Se è la prima volta che parli in pubblico, non preoccuparti: ti aiutiamo a dare una struttura al talk, a preparare le slide e a presentarlo. Scrivici due righe sull'argomento e ne parliamo insieme.</p>
-    <div class="cta">
-      <a href="mailto:mantovadev@gmail.com?subject=Proposta%20talk">Scrivici</a>
+  <section id="cosa-facciamo" class="section">
+    <div class="grid">
+      <p class="label cosa-label" data-reveal>cosa facciamo<svg aria-hidden="true"><use href="assets/icons.svg#md-text"/></svg></p>
+      <div class="cosa-text" data-reveal>
+        <h2 class="statement">Organizziamo eventi su tecnologia e informatica,<br>per conoscersi, imparare e condividere.</h2>
+        <p>I temi li scegliamo insieme: nessun linguaggio preferito, nessuno stack, e non serve essere programmatori. Basta avere qualcosa da raccontare o da chiedere.</p>
+      </div>
+      <div class="cards" data-reveal>
+        <div class="card-feature">
+          <h3>Meetup</h3>
+          <p>Incontri gratuiti, aperti a tutti. Ti iscrivi all'evento e passi a trovarci.</p>
+        </div>
+        <div class="card-feature">
+          <h3>Talk e discussioni</h3>
+          <p>Un intervento, poi si discute. Si parla di codice, strumenti, prodotti ed esperienze vere.</p>
+        </div>
+        <div class="card-feature">
+          <h3>Networking</h3>
+          <p>Un momento per conoscersi. Developer, studenti e curiosi, allo stesso tavolo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="proponi" class="section">
+    <div class="band-inner">
+      <div class="stripes" aria-hidden="true"><canvas></canvas></div>
+      <div class="grid">
+      <div class="talk" data-reveal>
+        <div class="talk-head">
+          <div>
+            <p class="label">proponi un talk<svg aria-hidden="true"><use href="assets/icons.svg#md-text"/></svg></p>
+            <h2>Porta la tua idea</h2>
+          </div>
+          <img class="talk-logo" src="assets/logos/talk.svg" alt="talk.md" width="158" height="56">
+        </div>
+        <div class="talk-body">
+          <p>Può proporlo chiunque, a qualsiasi livello. Va bene un'idea, una demo, la retrospettiva di un progetto, uno spunto di discussione. Non servono slide perfette.</p>
+          <p>Se è la prima volta che parli in pubblico, ti aiutiamo noi. Strutturiamo il talk, prepariamo le slide, proviamo insieme. Scrivici due righe sull'argomento e partiamo da lì.</p>
+        </div>
+        <a class="btn btn-talk btn-mail" href="mailto:mantovadev@gmail.com?subject=Proposta%20talk"><svg aria-hidden="true"><use href="assets/icons.svg#mail"/></svg>Proponi il tuo talk</a>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="archivio" class="section">
+    <div class="grid">
+      <div class="archive-text" data-reveal>
+        <p class="label">archivio<svg aria-hidden="true"><use href="assets/icons.svg#md-text"/></svg></p>
+        <h2 class="statement">Serate diverse, argomenti diversi.<br>Se ti sei perso un incontro, puoi recuperarlo qui.</h2>
+      </div>
+      <!-- shown by js/main.js only when there are more meetups than the archive lists -->
+      <div class="archive-more" data-reveal hidden>
+        <a class="btn btn-archive" href="https://www.youtube.com/@MantovaDev" target="_blank" rel="noopener">Guarda tutti gli incontri<svg aria-hidden="true"><use href="assets/icons.svg#arrow"/></svg></a>
+      </div>
+      <!-- filled by js/main.js from js/events.js -->
+      <ul class="archive-list" data-reveal><li><a class="fallback-link" href="https://www.youtube.com/@MantovaDev" target="_blank" rel="noopener">Gli incontri passati su YouTube</a></li></ul>
     </div>
   </section>
 </main>
 
-<script>
-  // Each square starts turning magenta at its own scroll point (--o, up to .75) and takes .25 of the
-  // scroll (--p, 0 to 1) to finish, so all are teal at the top and all magenta at the bottom.
-  const addSquare = (group, x, y) => {
-    const square = document.createElement('i');
-    square.style.cssText = `--x:${x}; --y:${y}; --t:${3 + Math.random() * 4}s; --d:${-Math.random() * 7}s; --o:${Math.random() * .75}`;
-    group.append(square);
-  };
+<footer class="footer">
+  <div class="footer-inner" data-reveal>
+    <div class="footer-top">
+      <ul class="footer-links">
+        <li><a href="#chi-siamo">Chi siamo</a></li>
+        <li><a href="#cosa-facciamo">Cosa facciamo</a></li>
+        <li><a href="#archivio">Archivio eventi</a></li>
+        <li><a href="#proponi">Proponi un talk</a></li>
+      </ul>
+      <div class="card card-social">
+        <p class="card-title">Seguici sui social</p>
+        <ul class="socials">
+          <li><a href="https://www.linkedin.com/company/mantovadev" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true"><use href="assets/icons.svg#linkedin"/></svg></a></li>
+          <li><a href="https://www.instagram.com/mantovadev" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg aria-hidden="true"><use href="assets/icons.svg#instagram"/></svg></a></li>
+          <li><a href="https://www.tiktok.com/@mantova.dev" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok"><svg aria-hidden="true"><use href="assets/icons.svg#tiktok"/></svg></a></li>
+          <li><a href="https://www.facebook.com/people/Mantova-Dev/61585731386115" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg aria-hidden="true"><use href="assets/icons.svg#facebook"/></svg></a></li>
+        </ul>
+      </div>
+      <div class="card card-community">
+        <p class="card-title">Partecipa alla community</p>
+        <ul class="community-links">
+          <li><a href="https://t.me/+uESvpTqd1ZpmZGE0" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#telegram"/></svg>Telegram</a></li>
+          <li><a href="https://www.youtube.com/@MantovaDev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#youtube"/></svg>YouTube</a></li>
+          <li><a href="https://github.com/mantovadev/mantovadev" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/icons.svg#github"/></svg>GitHub</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <p>© <span data-year></span> Mantova Dev. Tutti i diritti riservati</p>
+      <p class="credits">Orbited by <a class="credits-logo" href="https://www.giovanniserretiello.com/" target="_blank" rel="noopener" aria-label="Giovanni Serretiello"></a></p>
+    </div>
+    <svg class="footer-logo" viewBox="0 0 1311.39 177.17" width="1311" height="177" aria-hidden="true">
+      <g><rect fill="#03e0cf" width="276.38" height="177.17"/><g><rect fill="#041917" x="42.51" y="120.43" width="14.15" height="14.22"/><polygon fill="#041917" points="145.35 70.79 138.27 70.79 138.27 63.81 124.26 63.81 124.26 70.79 117.18 70.79 117.18 77.9 110.11 77.9 110.11 70.79 102.9 70.79 102.9 63.81 88.89 63.81 88.89 70.79 81.81 70.79 81.81 63.81 67.66 63.81 67.66 134.65 81.81 134.65 81.81 85.01 88.89 85.01 88.89 77.9 95.96 77.9 95.96 84.88 103.03 84.88 103.03 134.65 117.18 134.65 117.18 85.01 124.26 85.01 124.26 77.9 131.2 77.9 131.2 85.01 138.27 85.01 138.27 134.65 152.42 134.65 152.42 77.9 145.35 77.9 145.35 70.79"/><path fill="#041917" d="M212.68,42.49v28.31h-6.94v-6.98h-28.3v6.98h-7.07v7.11h-6.94v42.52h6.94v7.11h7.07v7.11h28.3v-7.11h6.94v7.11h14.15V42.49h-14.15ZM212.68,113.32h-6.94v7.11h-21.22v-7.11h-7.07v-28.31h7.07v-7.11h21.22v7.11h6.94v28.31Z"/></g></g>
+      <g class="letter"><polygon fill="#fffafb" points="411.45 123.19 372.92 28.42 347.3 28.42 347.3 148.82 366.39 148.82 366.39 60.24 402.51 148.82 419.19 148.82 455.31 60.24 455.31 148.82 474.4 148.82 474.4 28.42 449.29 28.42 411.45 123.19"/><path class="pix" transform="scale(1.00106 .99534)" d="M445.08 44.53H435.31V70.55H425.55V96.57H415.78V122.59H405.94V96.57H396.17V70.55H386.4V44.53H376.57V27.17H347.26V148.54H366.8V70.55H376.57V96.57H386.4V122.59H396.17V148.54H425.55V122.59H435.31V96.57H445.08V70.55H454.92V148.54H474.46V27.17H445.08V44.53Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M566.42,131.45c-.92-.8-1.38-2.29-1.38-4.47v-35.26c0-10.43-3.21-18.38-9.63-23.82-6.42-5.45-15.48-8.17-27.18-8.17-7.46,0-13.96,1.15-19.52,3.44-5.56,2.29-10.04,5.5-13.42,9.63-3.38,4.13-5.36,9.06-5.93,14.79h18.23c.69-3.9,2.78-7.02,6.28-9.37,3.5-2.35,8-3.53,13.5-3.53,6.08,0,10.81,1.41,14.19,4.21,3.38,2.81,5.07,6.68,5.07,11.61v5.33h-22.19c-12.27,0-21.62,2.44-28.04,7.31-6.42,4.88-9.63,11.84-9.63,20.9,0,5.39,1.38,10.04,4.13,13.93,2.75,3.9,6.59,6.85,11.52,8.86,4.93,2,10.6,3.01,17.03,3.01,8.37,0,15.08-1.89,20.12-5.68,3.56-2.67,6.53-5.83,8.95-9.47.09,4.14,1.16,7.48,3.26,9.99,2.29,2.75,6.59,4.13,12.9,4.13h9.8v-16.17h-3.78c-1.95,0-3.38-.4-4.3-1.2ZM546.64,112.7c0,4.47-1.01,8.4-3.01,11.78-2.01,3.38-4.82,6.05-8.43,8-3.61,1.95-8,2.92-13.16,2.92s-9.03-1.17-11.95-3.53c-2.92-2.35-4.39-5.36-4.39-9.03,0-4.47,1.55-7.8,4.64-9.98,3.1-2.18,7.51-3.27,13.24-3.27h23.05v3.1Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M560.68 70.55H551.38V61.9H504.74V70.55H495.44V79.2H486.14V87.85H514.05V79.2H542.02V87.85H551.39V96.56H514.05V105.21H495.44V113.86H486.14V131.22H495.44V139.87H504.74V148.52H542.02V139.87H551.39V148.52H570V79.18H560.7V70.53L560.68 70.55ZM551.37 122.59H542V131.24H509.38V113.88H542V105.23H551.37V122.6V122.59Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M644.6,63.59c-5.33-2.58-11.27-3.87-17.8-3.87-8.49,0-15.11,1.72-19.87,5.16-3.24,2.34-6,4.87-8.3,7.58l-2.1-11.71h-16.17v88.06h18.58v-44.38c0-5.96.95-11.09,2.84-15.39,1.89-4.3,4.58-7.6,8.08-9.89,3.5-2.29,7.71-3.44,12.64-3.44,6.99,0,12.24,2.18,15.74,6.54,3.5,4.36,5.25,10.72,5.25,19.09v47.47h18.75v-49.02c0-9.86-1.61-17.72-4.82-23.56-3.21-5.85-7.48-10.06-12.81-12.64Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M651.44 70.55H642.07V61.9H609.45V70.55H600.14V61.9H581.54V148.54H600.14V87.86H609.45V79.2H632.77V87.86H642.07V148.54H660.74V79.2H651.44V70.55Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M701.96,130.33c-1.38-1.43-2.06-3.87-2.06-7.31v-45.92h21.5v-16.34h-21.5v-24.6h-18.75v24.6h-15.31v16.34h15.31v47.82c0,8.03,1.92,14.02,5.76,17.97,3.84,3.96,9.95,5.93,18.32,5.93h17.2v-16.34h-13.07c-3.56,0-6.02-.71-7.4-2.15Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M700.06 35.88H681.39V61.9H667.44V74.88H681.39V139.89H690.69V148.54H718.67V131.24H700.06V74.88H718.67V61.9H700.06V35.88Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M791.74,65.4c-6.77-3.78-14.62-5.68-23.56-5.68s-16.66,1.89-23.48,5.68c-6.82,3.78-12.1,9.06-15.82,15.82-3.73,6.77-5.59,14.62-5.59,23.56s1.86,16.8,5.59,23.56c3.73,6.77,9,12.04,15.82,15.82,6.82,3.78,14.65,5.68,23.48,5.68s16.8-1.89,23.56-5.68c6.76-3.78,12.01-9.06,15.74-15.82,3.73-6.76,5.59-14.62,5.59-23.56s-1.86-16.8-5.59-23.56c-3.73-6.76-8.97-12.04-15.74-15.82ZM790.88,119.84c-2.18,4.42-5.19,7.89-9.03,10.41-3.84,2.52-8.4,3.78-13.67,3.78s-9.83-1.26-13.67-3.78c-3.84-2.52-6.82-5.99-8.94-10.41-2.12-4.41-3.18-9.43-3.18-15.05s1.06-10.78,3.18-15.14c2.12-4.36,5.1-7.8,8.94-10.32,3.84-2.52,8.4-3.78,13.67-3.78s9.83,1.26,13.67,3.78c3.84,2.52,6.85,5.96,9.03,10.32,2.18,4.36,3.27,9.4,3.27,15.14s-1.09,10.64-3.27,15.05Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M800.39 70.55H791.09V61.9H744.45V70.55H735.15V79.2H725.85V131.23H735.15V139.88H744.45V148.53H791.09V139.88H800.39V131.23H809.69V79.2H800.39V70.55ZM791.09 122.59H781.72V131.24H753.75V122.59H744.45V87.86H753.75V79.21H781.72V87.86H791.09V122.59Z" fill="#fff9fa"/></g>
+      <g class="letter"><polygon fill="#fffafb" points="879.63 60.76 855.73 128.87 831.47 60.76 811.52 60.76 844.03 148.82 866.73 148.82 899.24 60.76 879.63 60.76"/><path class="pix" transform="scale(1.00106 .99534)" d="M880.62 79.2H872.24V96.57H863.81V113.87H847.07V96.57H838.64V79.2H830.27V61.9H813.52V79.2H821.9V96.57H830.27V113.87H838.64V131.24H847.07V148.54H863.81V131.24H872.24V113.87H880.62V96.57H888.99V79.2H897.359V61.9H880.62V79.2Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M978.02,131.45c-.92-.8-1.38-2.29-1.38-4.47v-35.26c0-10.43-3.21-18.38-9.63-23.82-6.42-5.45-15.48-8.17-27.18-8.17-7.46,0-13.96,1.15-19.52,3.44-5.56,2.29-10.04,5.5-13.42,9.63-3.38,4.13-5.36,9.06-5.93,14.79h18.23c.69-3.9,2.78-7.02,6.28-9.37,3.5-2.35,8-3.53,13.5-3.53,6.08,0,10.81,1.41,14.19,4.21,3.38,2.81,5.07,6.68,5.07,11.61v5.33h-22.19c-12.27,0-21.62,2.44-28.04,7.31-6.42,4.88-9.63,11.84-9.63,20.9,0,5.39,1.38,10.04,4.13,13.93,2.75,3.9,6.59,6.85,11.52,8.86,4.93,2,10.6,3.01,17.03,3.01,8.37,0,15.08-1.89,20.12-5.68,3.56-2.67,6.54-5.83,8.95-9.47.09,4.14,1.16,7.48,3.26,9.99,2.29,2.75,6.59,4.13,12.9,4.13h9.8v-16.17h-3.78c-1.95,0-3.38-.4-4.3-1.2ZM958.24,112.7c0,4.47-1.01,8.4-3.01,11.78-2.01,3.38-4.82,6.05-8.43,8-3.61,1.95-8,2.92-13.16,2.92s-9.03-1.17-11.95-3.53c-2.92-2.35-4.39-5.36-4.39-9.03,0-4.47,1.55-7.8,4.64-9.98,3.1-2.18,7.51-3.27,13.24-3.27h23.05v3.1Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M968.46 70.55H960V61.9H917.56V70.55H909.09V79.2H900.63V87.85H926.03V79.2H951.49V87.85H960.01V96.56H926.03V105.21H909.1V113.86H900.64V131.22H909.1V139.87H917.57V148.52H951.49V139.87H960.01V148.52H976.94V79.18H968.47V70.53L968.46 70.55ZM960 122.59H951.48V131.24H921.79V113.88H951.48V105.23H960V122.6V122.59Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M1102.15,35.99c-9.12-5.04-19.98-7.57-32.59-7.57h-40.94v120.4h40.94c12.61,0,23.48-2.55,32.59-7.65,9.12-5.1,16.19-12.15,21.24-21.16,5.04-9,7.57-19.52,7.57-31.56s-2.52-22.39-7.57-31.39c-5.05-9-12.13-16.02-21.24-21.07ZM1105.93,111.07c-3.15,6.48-7.8,11.52-13.93,15.14-6.14,3.61-13.62,5.42-22.45,5.42h-21.16V45.62h21.16c8.83,0,16.31,1.78,22.45,5.33,6.13,3.56,10.78,8.54,13.93,14.96,3.15,6.42,4.73,13.93,4.73,22.53s-1.58,16.14-4.73,22.62Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M1120.03 44.53H1110.91V35.88H1101.79V27.17H1028.74V148.55H1101.79V139.9H1110.91V131.25H1120.03V122.6H1129.21V53.19H1120.03V44.54V44.53ZM1110.91 113.87H1101.79V122.58H1092.67V131.23H1046.96V44.53H1092.67V53.18H1101.79V61.89H1110.91V113.87Z" fill="#fff9fa"/></g>
+      <g class="letter"><path fill="#fffafb" d="M1204.49,64.8c-6.36-3.38-13.79-5.07-22.27-5.07s-16.17,1.89-22.7,5.68c-6.54,3.78-11.61,9.06-15.22,15.82-3.61,6.77-5.42,14.68-5.42,23.74s1.83,16.8,5.5,23.56c3.67,6.77,8.88,12.01,15.65,15.74,6.76,3.73,14.73,5.59,23.91,5.59,7.34,0,13.79-1.35,19.35-4.04,5.56-2.69,10.09-6.36,13.59-11.01,3.5-4.64,5.76-9.83,6.79-15.57h-18.58c-1.26,4.82-3.87,8.6-7.83,11.35s-8.75,4.13-14.36,4.13c-4.82,0-9.06-1.03-12.73-3.1-3.67-2.06-6.51-4.96-8.51-8.69-2.01-3.73-3.13-8.05-3.35-12.99v-1.2h66.39c.11-1.14.23-2.32.34-3.53.11-1.2.17-2.38.17-3.53-.23-8.6-2.15-16.05-5.76-22.36-3.61-6.3-8.6-11.15-14.96-14.53ZM1159,95.16c.46-4.24,1.81-7.88,4.04-10.92,2.24-3.04,5.04-5.39,8.43-7.05,3.38-1.66,7.02-2.49,10.92-2.49,6.54,0,11.9,1.78,16.08,5.33,4.18,3.56,6.68,8.6,7.48,15.14h-46.96Z"/><path class="pix" transform="scale(1.00106 .99534)" d="M1214.52 70.55H1205.22V61.9H1158.58V70.55H1149.28V79.2H1139.98V131.23H1149.28V139.88H1158.58V148.53H1205.22V139.88H1214.52V131.23H1223.82V122.58H1195.85V131.23H1167.88V122.58H1158.58V109.54H1223.83V79.2H1214.53V70.55H1214.52ZM1205.21 96.57H1158.57V87.86H1167.87V79.21H1195.84V87.86H1205.21V96.57Z" fill="#fff9fa"/></g>
+      <g class="letter"><polygon fill="#fffafb" points="1291.78 60.76 1267.87 128.87 1243.62 60.76 1223.67 60.76 1256.18 148.82 1278.88 148.82 1311.39 60.76 1291.78 60.76"/><path class="pix" transform="scale(1.00106 .99534)" d="M1292.65 61.9V79.2H1284.28V96.57H1275.85V113.87H1259.11V96.57H1250.68V79.2H1242.31V61.9H1225.56V79.2H1233.94V96.57H1242.31V113.87H1250.68V131.24H1259.11V148.54H1275.85V131.24H1284.28V113.87H1292.65V96.57H1301.03V79.2H1309.4V61.9H1292.65Z" fill="#fff9fa"/></g>
+    </svg>
+  </div>
+</footer>
 
-  // Phone bands: random variants of one shape (# = square), so no two match.
-  const band = [
-    '..........####################',
-    '.....#....#.....##############',
-    '..#.......#..#.......#####.###',
-  ];
-  const filled = (x, y) => band[y]?.[x] === '#';
-  const nearFilled = (x, y) => filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1);
-  for (const group of document.querySelectorAll('.px.side')) {
-    group.style.cssText = `--cols:${band[0].length}; --rows:${band.length}`;
-    band.forEach((row, y) => [...row].forEach((_, x) => {
-      // keep most squares, drop a few, and grow a few next to existing ones
-      if (filled(x, y) ? Math.random() > .85 : !(nearFilled(x, y) && Math.random() < .2)) return;
-      addSquare(group, x, y);
-    }));
-  }
-
-  // Desktop columns: sized to the window, so rebuilt on resize; denser at the corners and the window edge.
-  const fillColumns = () => {
-    const margin = document.querySelector('main section').getBoundingClientRect().left;
-    for (const group of document.querySelectorAll('.px.col')) {
-      group.replaceChildren();
-      group.style.cssText = '--cols:1; --rows:1';
-      const s = group.offsetWidth; // the square size set by the CSS; 0 while hidden on phones
-      if (!s) continue;
-      const cols = Math.min(14, Math.floor(margin / s) - 2); // keep two squares of air next to the text
-      const rows = Math.ceil(innerHeight / s);
-      group.style.cssText = `--cols:${cols}; --rows:${rows}`;
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const v = Math.min(y, rows - 1 - y) / (rows / 2); // 0 at the top and bottom, 1 at mid-height
-        const h = x / cols;                                // 0 at the window edge, 1 next to the text
-        if (Math.random() < .85 * ((1 - v) ** 2.5 + .04) * (1 - h) ** 1.5) addSquare(group, x, y);
-      }
-    }
-  };
-  fillColumns();
-  let resizing;
-  addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(fillColumns, 150); });
-
-  const root = document.documentElement;
-  const progress = () => root.style.setProperty('--p', Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight)));
-  let queued = false;
-  addEventListener('scroll', () => {
-    // at most one update per frame: the desktop columns hold a few hundred squares
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; progress(); });
-  }, { passive: true });
-  addEventListener('resize', progress);
-  progress();
-</script>
+<script src="js/background.js"></script>
+<script src="js/events.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

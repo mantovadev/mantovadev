@@ -33,3 +33,4 @@ Per creare un nuovo evento:
 1. crea la cartella `YYYY-MM-DD/`
 2. copia il contenuto di [`_template.md`](./_template.md) in `README.md`
 3. aggiungi eventuali asset nella stessa cartella e aggiorna `## Risorse` quando sono disponibili
+4. aggiorna il sito: aggiungi l'evento in cima a [`site/js/events.js`](../site/js/events.js) copiando dal README titolo, sottotitolo e speaker così come sono (le due copie non devono divergere), con tema, data, link di iscrizione e link della diretta YouTube (è lo stesso prima e dopo l'incontro). Il sito lo mostra come prossimo evento fino al giorno dell'incontro e poi lo sposta da solo nell'archivio: dopo non c'è altro da fare
