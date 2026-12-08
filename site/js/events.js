@@ -40,7 +40,7 @@ window.EVENTS = [
   {
     theme: "talk",
     date: "2026-09-17",
-    title: "Green Computing in pratica",
+    title: "Green Computing in Pratica",
     subtitle: "Quanta energia consuma il tuo codice? Impariamo a misurarlo!",
     speakers: ["Andrea Manzini"],
     video: "https://www.youtube.com/watch?v=14IwzV3kSEE",
@@ -64,7 +64,7 @@ window.EVENTS = [
   {
     theme: "talk",
     date: "2026-04-09",
-    title: "Parla con i dati",
+    title: "Parla con i tuoi dati",
     subtitle: "Accesso ai database in linguaggio naturale con Java",
     speakers: ["Marco Belladelli"],
     video: "https://www.youtube.com/watch?v=hIzCNddVFiw",

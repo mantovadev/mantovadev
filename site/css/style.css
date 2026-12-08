@@ -20,7 +20,8 @@
 ul { list-style: none; }
 a { color: inherit; text-decoration: none; transition: color .25s ease, background-color .25s ease, text-decoration-color .25s ease; }
 img, svg { display: block; }
-a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* two rings, a dark one inside and a teal one outside, so the focus shows on the dark page and on the white archive row */
+a:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; box-shadow: 0 0 0 3px #000; }
 body {
   /* --grain is the specks tile made by js/main.js; the glow sits behind the hero */
   background:
@@ -43,6 +44,9 @@ body {
 
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; font-weight: 500; line-height: 1; }
 .btn-talk { --base: var(--magenta); --text: var(--ink); --fill: var(--ink); --fill-text: var(--magenta); }
+/* secondary: an outline that fills with teal on hover */
+.btn-archive { --base: transparent; --text: var(--teal); --fill: var(--teal); --fill-text: var(--teal-dark); gap: 4px; border: 1px solid var(--teal); font-size: 1.125rem; }
+.btn-archive svg { width: 20px; height: 20px; }
 /* buttons: on hover a stripe of the other color runs in from the left, with the stripes' easing (a quick start, a long
    settle), and the text swaps color as it passes. Each button sets --base, --text and the stripe's --fill, --fill-text */
 .btn, .event-btn, .archive-btn {
@@ -71,6 +75,8 @@ body {
 .nav { position: fixed; inset: 0 0 auto; z-index: 10; padding: 24px var(--edge); }
 .nav.scrolled { background-color: color-mix(in srgb, var(--teal-dark) 92%, transparent); backdrop-filter: blur(8px); }
 .nav.away { transform: translateY(-100%); }
+/* a link that takes the focus brings the hidden navbar back */
+.nav.away:focus-within { transform: none; }
 .nav-inner { display: flex; justify-content: space-between; align-items: center; gap: var(--gutter); }
 .nav-logo img { width: 205px; height: auto; }
 .nav-links { display: flex; align-items: center; gap: 20px; line-height: 1; }
@@ -152,9 +158,11 @@ body {
 .btn-mail { margin-top: 24px; font-size: 1.25rem; }
 .btn-mail svg { width: 24px; height: 24px; }
 
-/* archive: one row per recorded meetup, colored by its theme like the event cards */
+/* archive: one row per past meetup (without a recording, no button), colored by its theme like the event cards */
 .archive-text { grid-column: span 8; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .archive-list { grid-column: 1 / -1; display: flex; flex-direction: column; }
+/* the button to every meetup (only there when the archive does not show them all): beside the heading, at the bottom of its row */
+.archive-more { grid-column: 9 / -1; justify-self: end; align-self: end; }
 .archive-row {
   --bg: var(--magenta-dark); --fg: var(--ink); --accent: var(--magenta); --on-accent: var(--ink);
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; column-gap: var(--gutter);
@@ -202,6 +210,11 @@ body {
   .cosa-label { grid-column: 1 / -1; }
   .cosa-text { grid-column: 1 / -1; }
   .talk, .archive-text { grid-column: 1 / -1; }
+  /* the three cards one under the other: side by side they get too narrow */
+  .cards { grid-template-columns: 1fr; }
+  /* at the end of the archive, full width */
+  .archive-more { grid-column: 1 / -1; order: 1; justify-self: stretch; }
+  .archive-more .btn { width: 100%; justify-content: center; }
   .photos { grid-template-columns: repeat(3, 1fr); }
   /* stacked: the event cards first, the community card full width below them */
   .hero-row { flex-direction: column; align-items: stretch; }
@@ -249,7 +262,6 @@ body {
   .photos.dragging { cursor: grabbing; }
   .photos.dragging, .photos.moving { scroll-snap-type: none; }
   .photos img { flex: 0 0 calc((100vw - var(--edge) - 20px) / 1.5); width: auto; min-width: 0; scroll-snap-align: start; user-select: none; -webkit-user-drag: none; }
-  .cards { grid-template-columns: 1fr; }
   .card-feature { gap: 32px; }
   /* room above the title for the band's stripes */
   .band-inner { padding-block: 96px; }
@@ -262,6 +274,9 @@ body {
   .talk-logo { width: 72px; }
   .footer .card-social, .footer .card-community { grid-column: 1 / -1; }
 }
+
+/* the links index.html holds in .events and .archive-list until js/main.js fills them */
+.fallback-link { color: var(--teal); text-decoration: underline; text-underline-offset: 4px; }
 
 /* blocks fade in as they scroll into view; a script in <head> adds .reveal to <html> only when motion is welcome */
 .reveal [data-reveal] { opacity: 0; translate: 0 32px; transition: opacity 1s ease var(--delay, 0s), translate 1s ease var(--delay, 0s); }

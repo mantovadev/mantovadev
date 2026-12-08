@@ -3,7 +3,8 @@
 // No dependencies, so the website can use it too. Site copy of stream/overlay/background.js with these additions: a
 // "transparent" background clears the canvas instead of painting it, so the page shows through; intro; minRun; and
 // stripes are drawn only whole: one that would run off the visible area (the page may crop the canvas, like a cover
-// background) or into a text margin is left out rather than shown cut; scale; and stairs.
+// background) or into a text margin is left out rather than shown cut; scale; stairs; still; and it only draws while the
+// canvas is on screen. It returns { stop }. grainTile makes the specks tile, so the page can use it too.
 //   map: rows of digits, the share of rows lit in tenths, spread smoothly over the grid
 //   colors: [frame, background, blocks] keyframes over a 300-frame loop at 30 fps; one entry for a fixed palette
 //   grain: strength of the specks on the blocks, 0 for none
@@ -17,7 +18,24 @@
 //          takes the size of its box and the cells keep one size: a wider box gets more cells, so the stripes grow
 //          longer, never taller (the map stretches over them)
 //   stairs: optional; true keeps two stacked rows of a stripe from running exactly as long, so stripes step
-window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, minRun = 0, scale, stairs }) => {
+//   still: optional; true draws one frame at full thickness, no intro and no animation, and draws it again when the box
+//          resizes or the page finishes loading (for visitors who ask for less motion)
+// A 256 px tile of black and white specks at low alpha, about the given spread in brightness on a mid-tone block. The stripes
+// lay it on their blocks, and the site tiles it over its background too.
+window.grainTile = (grain) => {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 256;
+  const ctx = tile.getContext("2d");
+  const image = ctx.createImageData(256, 256);
+  for (let i = 0; i < image.data.length; i += 4) {
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.random() < 0.5 ? 0 : 255;
+    image.data[i + 3] = Math.random() * grain * 3.5;
+  }
+  ctx.putImageData(image, 0, 0);
+  return tile;
+};
+
+window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, minRun = 0, scale, stairs, still }) => {
   const PERIOD = 4; // rows from one stripe to the next
   const LOOP = 300;
   // the grid: columns 35 px apart from x 15, rows 45.5 px apart from y 40, as in the 1920x1080 design
@@ -34,17 +52,7 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
   const clearFrame = colors.every(([, bg]) => bg === "transparent");
   const ctx = canvas.getContext("2d", { alpha: clearFrame });
 
-  // black and white specks at low alpha, about the given spread in brightness on a mid-tone block
-  const tile = document.createElement("canvas");
-  tile.width = tile.height = 256;
-  const tileCtx = tile.getContext("2d");
-  const image = tileCtx.createImageData(256, 256);
-  for (let i = 0; i < image.data.length; i += 4) {
-    image.data[i] = image.data[i + 1] = image.data[i + 2] = rand() < 0.5 ? 0 : 255;
-    image.data[i + 3] = rand() * grain * 3.5;
-  }
-  tileCtx.putImageData(image, 0, 0);
-  const noise = ctx.createPattern(tile, "repeat");
+  const noise = ctx.createPattern(window.grainTile(grain), "repeat");
 
   // the map spread over every cell: the share of rows lit there
   const digit = (x, y) => +map[Math.min(map.length - 1, Math.max(0, y))][Math.min(map[0].length - 1, Math.max(0, x))] / 10;
@@ -157,7 +165,7 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
     const [ox, oy] = offsetAt(f);
     const base = PHASE - (ox / 100) * PERIOD;
     // with intro, the stripes start at no thickness and grow to the map's, after a pause
-    const grow = intro ? ease(Math.min(1, Math.max(0, (f / 30 - intro.delay) / intro.duration)), INTRO_EASE) : 1;
+    const grow = intro && !still ? ease(Math.min(1, Math.max(0, (f / 30 - intro.delay) / intro.duration)), INTRO_EASE) : 1;
     const seen = measure();
     if (!seen) return;
     const [vl, vt, vr, vb] = seen.view;
@@ -247,15 +255,43 @@ window.playBackground = (canvas, { map, colors, grain, motion, avoid, intro, min
     }
   };
 
-  const begin = performance.now();
+  let stopped = false;
+  const observers = [];
+  if (still) {
+    // one frame, redrawn when what it was measured against changes: the box, the fonts, the images
+    const again = () => { if (!stopped) draw(0); };
+    again();
+    if ("ResizeObserver" in window) {
+      const resize = new ResizeObserver(again);
+      resize.observe(canvas);
+      observers.push(resize);
+    }
+    document.fonts?.ready.then(again);
+    addEventListener("load", again);
+    return { stop: () => { stopped = true; observers.forEach((o) => o.disconnect()); } };
+  }
+
+  // nothing is drawn while the canvas is off screen; on its way back it draws at once
+  let visible = true;
   let frame = -1;
+  if ("IntersectionObserver" in window) {
+    const watch = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) frame = -1;
+    });
+    watch.observe(canvas);
+    observers.push(watch);
+  }
+  const begin = performance.now();
   const tick = (now) => {
+    if (stopped) return;
     const f = Math.max(0, Math.floor(((now - begin) / 1000) * 30)); // the first frame can come a few ms before begin
-    if (f !== frame) {
+    if (visible && f !== frame) {
       frame = f;
       draw(f);
     }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  return { stop: () => { stopped = true; observers.forEach((o) => o.disconnect()); } };
 };
