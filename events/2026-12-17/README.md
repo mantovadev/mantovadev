@@ -12,7 +12,7 @@ talks:
 
 # Mantova Dev #7 - ORM: Parola vietata!
 
-- **Data:** 2026-12-10
+- **Data:** 2026-12-17
 - **Orario:** 18:30 - 20:30
 - **Luogo:** Creative Lab Mantova, Viale Valle d'Aosta, 20, 46100 Lunetta-frassino MN ([indicazioni](https://maps.app.goo.gl/G7bRjQLmJYS8ARz68))
 - **Iscrizione:** [Eventbrite](https://www.eventbrite.com/e/2005406009358)

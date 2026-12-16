@@ -14,7 +14,7 @@
 window.EVENTS = [
   {
     theme: "talk",
-    date: "2026-12-10",
+    date: "2026-12-17",
     title: "ORM: Parola vietata!",
     subtitle: "Trade-off e alternative agli ORM per la gestione dei dati",
     speakers: ["Federico Marchesi"],
