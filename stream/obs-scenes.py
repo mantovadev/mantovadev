@@ -78,11 +78,12 @@ def main():
 
     screen = source("Schermo speaker", "macos-avcapture-fast", devices.get("screen", {}))
     camera = source("Camera", "macos-avcapture", devices.get("camera", {}))
-    # tested on a past recording: Speex lowers the hiss without touching the voice, gain and limiter
-    # bring it near YouTube's loudness. RNNoise and the compressor clipped words: don't use them.
+    # tested on a past recording: Speex lowers the hiss without touching the voice. +14 dB of gain brings the
+    # talk near YouTube's -14 LUFS (with +4, #7 came out at -24 LUFS, and YouTube never turns a quiet video up);
+    # the limiter catches the peaks. RNNoise and the compressor clipped words: don't use them.
     mic = source("Microfono", "coreaudio_input_capture", devices.get("mic", {}) or {"device_id": "default"}, filters=[
         filt("Noise suppression", "noise_suppress_filter_v2", {"method": "speex", "suppress_level": -10}),
-        filt("Gain", "gain_filter", {"db": 4.0}),
+        filt("Gain", "gain_filter", {"db": 14.0}),
         filt("Limiter", "limiter_filter", {"threshold": -2.0, "release_time": 60}),
     ])
     # the speaker laptop's audio, for videos in a talk: unmute when needed
