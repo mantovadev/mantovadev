@@ -20,7 +20,7 @@ OBS setup for streaming meetups on YouTube: brand overlays and a generated scene
 | Pausa | Filler: date, "Torniamo tra poco", logos |
 | Fine | Filler: Mantova Dev logo, "Grazie", the claim, a card with the social icons and the QR to mantova.dev |
 
-Mic and speaker laptop audio are global devices (`Microfono`, `Audio speaker`), so they are the same in every scene. `Audio speaker` starts muted. The mic has gentle Speex noise suppression (-10 dB) for the hiss, then +4 dB gain and a limiter at -2 dB. These were picked by ear on a past meetup recording; RNNoise and a compressor clipped words and made a distant mic in a big room sound robotic, so avoid them.
+Mic and speaker laptop audio are global devices (`Microfono`, `Audio speaker`), so they are the same in every scene. `Audio speaker` starts muted. The mic has gentle Speex noise suppression (-10 dB) for the hiss, then +14 dB gain and a limiter at -2 dB. The gain brings the talk near YouTube's loudness (-14 LUFS): YouTube turns loud videos down but never turns quiet ones up, and with +4 dB the stream of #7 came out at -24 LUFS. These were picked by ear on past meetup recordings; RNNoise and a compressor clipped words and made a distant mic in a big room sound robotic, so avoid them.
 
 ## Setup (once per Mac)
 
