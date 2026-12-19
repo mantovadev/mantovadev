@@ -42,3 +42,4 @@ L'evento è gratuito, iscriviti su [Eventbrite](https://www.eventbrite.com/e/200
 ## Risorse
 
 - Livestream: [YouTube](https://youtube.com/live/LOvL46kvVmI)
+- Slide: [ORM Parola vietata.pdf](./ORM%20Parola%20vietata.pdf)
